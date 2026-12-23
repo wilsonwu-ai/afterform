@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Afterform · Figure studies</title>
+    <link rel="icon" href="/mark.svg" />
+  </head>
+  <body>
+    <header>
+      <a href="#hands" class="brand"><img alt="" src="/mark.svg" />Afterform</a>
+      <nav aria-label="Studies">
+        <a href="#hands">Hands</a><a href="#drape">Drape</a><a href="#poses">Poses</a
+        ><a href="#splats">Viewer</a>
+      </nav>
+      <button id="tools" aria-haspopup="dialog">Toolbox <span>↗</span></button>
+    </header>
+    <main id="hands" hidden>
+      <div class="stage" id="stage">
+        <div class="hud">
+          <button id="reset" title="Reset camera" aria-label="Reset camera">⟲</button
+          ><button class="save" title="Save PNG" aria-label="Save PNG"></button
+          ><button id="clean" title="Clean view (F)" aria-label="Clean view"></button>
+        </div>
+        <div id="hand-editor">
+          <button id="edit-hand" aria-expanded="false">Pose hand</button>
+          <div id="digits" hidden></div>
+        </div>
+        <div id="load">Preparing mesh…</div>
+      </div>
+      <div id="transport">
+        <div class="track">
+          <button id="play" aria-label="Pause"></button><output id="time">0.00</output
+          ><input
+            aria-label="Animation time"
+            type="range"
+            id="seek"
+            min="0"
+            max="9.599"
+            step=".001"
+            value="0"
+          /><select aria-label="Playback speed" id="speed">
+            <option value=".25">¼×</option>
+            <option value=".5">½×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+          </select>
+        </div>
+        <div id="palette"></div>
+      </div>
+    </main>
+    <main id="drape" hidden></main>
+    <main id="poses" hidden></main>
+    <main id="splats" hidden></main>
+    <dialog id="toolbox">
+      <div class="pair">
+        <h2>Local tools</h2>
+        <button id="close" aria-label="Close">✕</button>
+      </div>
+      <div id="tool-list"></div>
+    </dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

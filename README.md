@@ -1,0 +1,109 @@
+# Afterform
+
+A local Three.js studio for hand animation, clothing folds, pose references and 3D model inspection.
+
+[![Wire, prism, plaster, chrome and ember transitions on articulated 3D hands](docs/materials.jpg)](docs/hands.mp4)
+
+[Watch the 9.6-second hand study](docs/hands.mp4) · [Download the sample skirt DXF](examples/skirt.dxf)
+
+## Open the studio
+
+Use Node.js 22.12 or newer and a desktop browser with WebGL 2. The base studio works without the optional tools.
+
+```sh
+git clone https://github.com/wilsonwu-ai/afterform.git
+cd afterform
+npm ci
+npm start
+```
+
+Open [Afterform on this computer](http://127.0.0.1:5183/). On macOS, you can also double-click [launch.command](scripts/launch.command) after cloning. Keep the terminal open during use. Ctrl+C stops the local services.
+
+| Workspace | Try it |
+| --- | --- |
+| [Hands](http://127.0.0.1:5183/#hands) | Scrub the loop, pause on a material, drag to orbit, or select **Pose hand** to curl and mirror individual fingers. Double-click the stage for a clean view. Save a PNG with the download button. |
+| [Drape](http://127.0.0.1:5183/#drape) | Drag a blue joint, pull the cloth, change wind or skirt length, and switch to line art. Expand **Skirt pattern** to export two panel outlines in millimetres. |
+| [Poses](http://127.0.0.1:5183/#poses) | Search 528 combinations of 24 gestures and 22 stances. Select a study to save the front, three-quarter and side views together, or try its limb directions in Drape. |
+| [Viewer](http://127.0.0.1:5183/#splats) | Orbit a Gaussian splat, fly around it, or import a self-contained GLB, PLY splat, SPZ, SPLAT or KSPLAT. Open a cutout PNG or a portrait on a plain background to create a downloadable silhouette relief. |
+
+The hand study uses a rigged mesh with procedural joint motion, six custom shader materials, sparks and a bloom pass. Drape uses joint-driven surfaces, leg collisions and a spring model for gusts. It is a drawing aid. Extreme joint angles can intersect the fabric. Use NeDO or Blender for physics simulations. The pose collection is procedurally composed. Some combinations are better suited to stylized studies.
+
+The photo relief uses distance from the silhouette to estimate thickness and mirrors visible colors onto the reverse side. It cannot recover hidden surfaces. The [4trix showcase](https://4trix.cn/model-release/) demonstrates a separate full-body reconstruction system. Its model and gallery subjects are excluded here.
+
+## Install the local tools
+
+The full setup targets macOS with Git, Node.js, Bun, uv, curl, unzip and Blender 5.2 on PATH. Use Chrome or Edge with WebGPU for Mesh2Hair and NeDO. Allow several gigabytes for dependencies and more for model downloads.
+
+```sh
+npm run setup
+npm run character
+npm start
+```
+
+Setup checks out pinned versions in the ignored `.tools/` folder. To install selected tools, run e.g. `npm run setup -- handcraft nedo`. Run `npm run character` only for Humanoit. It displays the publisher terms and asks for agreement before downloading character files to a directory outside this repository. Restart the studio after installing additional tools.
+
+### Browser tools
+
+| Tool | Local entry | Workflow |
+| --- | --- | --- |
+| [Humanoit](https://github.com/azakhary/humanoit) | [Editor](http://127.0.0.1:5872/editor) | Start a Petite project, open Eyes → Motion, edit body measurements and try Clothing → Library. Save the editable project or export a rigged GLB. Additional packages and native simulations can require [Companion](https://github.com/azakhary/humanoit/blob/main/docs/companion.md). |
+| [Handcraft](https://github.com/kevintngo/handcraft) | [Motion browser](http://127.0.0.1:5191/) | Explore 64 interactions and export a clip for either hand. |
+| [Mesh2Hair](https://github.com/vibegameengine/mesh-2-hair) | [Groom studio](http://127.0.0.1:5192/) | Try a sample bust or a GLB with chroma-green skin and clothing. Mark zones and groom the resulting strands. |
+| [NeDO Web Sim](https://github.com/scottstts/NeDO-Web-Sim) | [Contour](http://127.0.0.1:5193/examples/contour/index.html) · [Six demos](http://127.0.0.1:5193/) | Pull a fitted dress, compare rigid and deformable body response, or select Indent Map. The added checkpoint button switches between Dec 5 and Dec 8 model weights and resets the scene. |
+
+### AC9 and Blender
+
+```sh
+npm run cloth
+npm run cloth -- /path/to/skirt.dxf
+npm run cloth:check
+```
+
+The Blender launcher registers [AC9 Cloth Sim](https://github.com/openfashion-labs/ac9_cloth_sim) for one fresh session. It reads DXF and BOM.xml into AC9. Matching trapezoids like [the sample](examples/skirt.dxf) also produce a Blender Cloth skirt with a pinned waist, two sewn side seams and a collision form. Press Space to simulate. Other patterns need manual placement and sewing. The DXF contains outlines only, without seam allowance or production grading.
+
+AC9's [native solver targets Windows and NVIDIA RTX](https://github.com/openfashion-labs/ac9_cloth_sim/blob/main/README.en.md). The local macOS preview uses Blender's built-in cloth solver. Re-export and rerun the command after changing the pattern.
+
+### Google GNM
+
+```sh
+npm run head
+npm run head -- /path/to/portrait.jpg
+```
+
+With no argument this uses [GNM](https://github.com/google/GNM)'s included sample. First use downloads the model checkpoints. The script estimates the first detected face, runs GMR, evaluates the head mesh and writes a GLB plus an NPZ containing fitted parameters and 68 OpenXR coefficients under `out/heads/`. Load the GLB in Viewer. This path exports untextured geometry. See [GNM Prediction](https://github.com/google/GNM/blob/main/gnm/prediction/README.md) for video fitting and temporal refinement.
+
+### charbaby
+
+Place authorized front, profile, three-quarter and back photos in `references/`. Name the files by view. The macOS wrapper uses CPU fitting and exposes MPFB through an isolated Blender extension directory.
+
+```sh
+npm run charbaby -- doctor
+npm run charbaby -- init out/person references --name study
+npm run charbaby -- build out/person --from ingest --to eval --pipe deterministic
+npm run charbaby -- deliver out/person
+```
+
+[charbaby](https://github.com/directed-games/charbaby) is experimental. Review its ingest report and comparison sheets. Full builds may require additional model downloads and substantial compute.
+
+### Optional research tool
+
+The separate [Apple SHARP](https://github.com/apple-aiml-research/ml-sharp) adapter is excluded from default setup. Review the [research-only model terms](https://github.com/apple-aiml-research/ml-sharp/blob/main/LICENSE_MODEL) before use. For eligible research, `npm run setup -- ml-sharp` installs the CLI and `npm run sharp -- -i /path/to/photo.jpg -o out/splats` generates PLY splats for nearby camera views. The first prediction downloads a separate checkpoint. Use **Flip Y** for OpenCV coordinates.
+
+## Development
+
+```sh
+npm run dev
+npm test
+npm run test:browser
+npm run preview:render
+```
+
+The development server runs on port 5184. Browser checks and video rendering use desktop Chrome. Rendering also needs FFmpeg. The MP4 goes to `renders/afterform.mp4`. To rebuild the hand data after installing charbaby and MPFB, run `.tools/charbaby/.venv/bin/python scripts/hand.py`.
+
+## Sources and privacy
+
+The design references are the [character toolkit](https://x.com/stellargent_lab/status/2135507530386395453), [AC9](https://x.com/dextune/status/2135488048976761101), [first HandRef clip](https://x.com/toonup2/status/2135367898424324578), [pose gallery](https://x.com/wfg8888/status/2135381342804451386), [GNM](https://x.com/berryxia/status/2134902024001249701), [splat viewer](https://x.com/lgwny0120/status/2135308266909634886), [second HandRef clip](https://x.com/hiwise_aigc/status/2135370635190878547) and [NeDO](https://x.com/scottstts/status/2135534547907314126). [HandRef](https://handref.top/) and [WaveSpeed](https://wavespeed.ai/free-tools/ai-pose-gallery) informed the drawing tools. The source clips and third-party gallery assets are excluded.
+
+The hand geometry was derived from [MPFB's CC0 base mesh, targets and rig weights](https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.md). The viewer uses [Three.js](https://github.com/mrdoob/three.js) and [Spark](https://github.com/sparkjsdev/spark). Each external project and its assets retain their own terms, including [Humanoit model notices](https://github.com/azakhary/humanoit/blob/main/LICENSES.md) and [studio-engine](https://github.com/vibegameengine/studio-engine).
+
+This is a public repository. Keep photos in `references/`, generated work in `out/`, and private asset packs outside the checkout. The app binds to loopback. The core viewer processes selected files in the browser. Third-party installers and tools may need network access for packages, models and optional features.
