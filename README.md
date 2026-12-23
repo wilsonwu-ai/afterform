@@ -4,7 +4,7 @@ A local Three.js studio for hand animation, clothing folds, pose references and 
 
 [![Wire, prism, plaster, chrome and ember transitions on articulated 3D hands](docs/materials.jpg)](docs/hands.mp4)
 
-[Watch the 9.6-second hand study](docs/hands.mp4) · [Download the sample skirt DXF](examples/skirt.dxf)
+[Watch the hand study in 1080p at 60 fps](docs/hands.mp4) · [Download the sample skirt DXF](examples/skirt.dxf)
 
 ## Open the studio
 
@@ -98,7 +98,7 @@ npm run test:browser
 npm run preview:render
 ```
 
-The development server runs on port 5184. Browser checks and video rendering use desktop Chrome. Rendering also needs FFmpeg. The MP4 goes to `renders/afterform.mp4`. To rebuild the hand data after installing charbaby and MPFB, run `.tools/charbaby/.venv/bin/python scripts/hand.py`.
+The development server runs on port 5184. Browser checks and video rendering use desktop Chrome. Rendering also needs FFmpeg. The default 9.6-second loop renders at 1920 × 1080 and 60 fps. Use `WIDTH=1280 FPS=25 npm run preview:render` for a smaller file. The MP4 goes to `renders/afterform.mp4`. To rebuild the hand data after installing charbaby and MPFB, run `.tools/charbaby/.venv/bin/python scripts/hand.py`.
 
 ## Sources and privacy
 

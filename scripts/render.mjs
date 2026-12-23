@@ -6,8 +6,8 @@ import { preview } from 'vite'
 
 const server = await preview({ preview: { port: 5199, host: '127.0.0.1' } })
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
-const fps = Number(process.env.FPS || 30),
-  width = Number(process.env.WIDTH || 1280)
+const fps = Number(process.env.FPS || 60),
+  width = Number(process.env.WIDTH || 1920)
 try {
   const p = await browser.newPage({ viewport: { width, height: Math.round((width * 9) / 16) } })
   p.on('pageerror', console.error)
