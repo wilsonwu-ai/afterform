@@ -91,3 +91,33 @@ test('a background-colored highlight inside a solid garment stays in the silhoue
   px[7] = 70
   assert.deepEqual([...matte(px, 5, 5, 31).slice(0, 3)], [0, 0, 1])
 })
+
+import {
+  design,
+  fresh,
+  fromPattern,
+  validate,
+  fitNotes,
+  people,
+  person,
+  designs,
+} from '../src/look.js'
+test('garments, avatars, poses and save data round trip without transient values', () => {
+  for (const i of people.keys())
+    for (const j of designs.keys()) {
+      const state = { ...fresh(), ...person(i), ...design(j), pose: 527 }
+      assert.deepEqual(validate(JSON.parse(JSON.stringify(state))), state)
+      assert.equal(fitNotes(state).waist, state.waist + state.ease)
+    }
+  assert.throws(() => validate({ pose: 528 }))
+  assert.throws(() => validate({ print: 'https://example.org/image.png' }))
+  assert.throws(() => validate({ portrait: 'data:image/webp;base64,aA==', scan: { points: [] } }))
+})
+test('imported DXF uses the two original garment panels and flags a small waist', () => {
+  const sample = fromPattern(dxf(620, 0.86))
+  assert.equal(sample.length, 62)
+  assert.equal(sample.flare, 86)
+  assert.equal(fitNotes({ ...fresh(), ...sample, waist: 90 }).room, -11)
+  assert.throws(() => fromPattern('0\nEOF'))
+  assert.throws(() => fromPattern(dxf(620, 0.86).replace('620', '550')))
+})

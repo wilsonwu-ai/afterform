@@ -8,9 +8,11 @@ const dir = 'dist/pages/'
 const read = (path) => readFileSync(path, 'utf8')
 const hair = '.tools/mesh-2-hair'
 const nedo = '.tools/nedo'
+cpSync('.tools/handcraft/dist', dir + 'handcraft', { recursive: true })
 cpSync(nedo + '/gallery', dir + 'nedo', { recursive: true })
 cpSync(hair + '/dist', dir + 'hair', { recursive: true })
 cpSync('docs/materials.jpg', dir + 'materials.jpg')
+cpSync('docs/stylist.jpg', dir + 'stylist.jpg')
 for (const name of readdirSync(dir + 'hair/assets')) {
   if (!name.endsWith('.js')) continue
   const path = dir + 'hair/assets/' + name
@@ -41,6 +43,11 @@ const notices = [
     '@fontsource-variable/manrope',
     '@fontsource/ibm-plex-mono',
   ].map((pkg) => read('node_modules/' + pkg + '/LICENSE')),
+  read('.tools/handcraft/LICENSE'),
+  read('.tools/handcraft/NOTICE'),
+  read('node_modules/delaunator/LICENSE'),
+  read('node_modules/robust-predicates/LICENSE'),
+  'Firebase, MediaPipe Tasks Vision and MediaPipe face landmarker. Apache License 2.0. https://github.com/google-ai-edge/mediapipe and https://huggingface.co/litert-community/MediaPipe-FaceLandmarker',
   'NeDO Web Sim by scottstts. Afterform adds relative gallery links and a Contour checkpoint control.',
   read(nedo + '/NOTICE'),
   read(nedo + '/LICENSE'),
@@ -55,8 +62,15 @@ for (const [path, link] of [
 ]) {
   const file = dir + path
   const links =
-    '<div style="position:fixed;bottom:3px;right:4px;z-index:1000;font:11px sans-serif;background:#fff;color:#111;padding:4px 7px;border-radius:4px"><a href="../">Afterform</a> · <a href="../notices.txt">Licenses</a> ' +
+    '<div id="af-notice" style="position:fixed;bottom:3px;right:4px;z-index:1000;font:11px sans-serif;background:#fff;color:#111;padding:4px 7px;border-radius:4px"><a href="../">Afterform</a> · <a href="../notices.txt">Licenses</a> ' +
     link +
     '</div>'
-  writeFileSync(file, read(file).replace('</body>', links + '</body>'))
+  writeFileSync(
+    file,
+    read(file).replace(
+      '</body>',
+      links +
+        '<script>if(self!==top)document.getElementById("af-notice").hidden=true</script></body>',
+    ),
+  )
 }

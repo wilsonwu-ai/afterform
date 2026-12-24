@@ -25,3 +25,5 @@ __pycache__/
 *.key
 *.pt
 *.safetensors
+.firebase/
+firebase-debug.log

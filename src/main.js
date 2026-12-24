@@ -29,12 +29,25 @@ const stage = $('#stage'),
   play = $('#play')
 function route() {
   const name = location.hash.slice(1).split('?')[0]
-  active = ['hands', 'poses', 'drape', 'atlas', 'splats'].includes(name) ? name : 'hands'
+  active = ['hands', 'poses', 'drape', 'atlas', 'splats', 'stylist'].includes(name)
+    ? name
+    : params.has('t') || params.has('clean')
+      ? 'hands'
+      : 'stylist'
   document.querySelectorAll('main').forEach((m) => (m.hidden = m.id !== active))
   document
     .querySelectorAll('nav a')
     .forEach((a) => a.classList.toggle('current', a.hash === '#' + active))
   document.body.classList.toggle('light', active !== 'hands')
+  if (active === 'stylist')
+    import('./stylist.js')
+      .then(({ stylist }) => {
+        if (active === 'stylist') stylist()
+      })
+      .catch((e) => {
+        console.error(e)
+        $('#stylist').textContent = 'Fitting room unavailable. ' + e.message
+      })
   if (active === 'atlas') atlas()
   if (active === 'poses') gallery()
   if (active === 'drape') drape()
@@ -99,7 +112,7 @@ $('#edit-hand').onclick = () => {
   const panel = $('#digits')
   panel.hidden = false
   panel.innerHTML =
-    '<div class="pair"><button id="mirror">Mirror</button><button id="fist">Fist</button><button id="open">Open</button></div>' +
+    '<div class="pair"><button id="mirror">Mirror</button><button id="fist">Fist</button><button id="open">Open</button></div><button id="wear-hand">Apply grip to stylist →</button>' +
     ['Thumb', 'Index', 'Middle', 'Ring', 'Little']
       .map((name) => '<label>' + name + '<input type="range" min="0" max="100" value="0"></label>')
       .join('')
@@ -123,6 +136,9 @@ $('#edit-hand').onclick = () => {
   }
   $('#fist').onclick = () => setGrip(100)
   $('#open').onclick = () => setGrip(0)
+  $('#wear-hand').onclick = () =>
+    (location.hash =
+      'stylist?panel=pose&grip=' + Math.round(edit.curls.reduce((a, b) => a + b, 0) * 20))
 }
 setPlay(playing)
 play.onclick = () => setPlay(!playing)
@@ -170,7 +186,7 @@ $('#reset').onclick = () => {
 $('#clean').innerHTML = icon('M3 9V3H9 M15 3H21V9 M3 15V21H9 M15 21H21V15')
 $('#clean').onclick = () => document.body.classList.toggle('clean')
 document.addEventListener('keydown', (e) => {
-  if (active !== 'hands' || $('#toolbox').open) return
+  if (active !== 'hands' || document.querySelector('dialog[open]')) return
   if (e.code === 'Escape' && edit) {
     endEdit()
     return
@@ -218,7 +234,10 @@ async function start() {
   function loop(now) {
     if (active === 'hands' && stage.clientWidth) {
       if (playing)
-        t = (t + Math.min(0.1, (now - (last ?? now)) / 1000) * Number($('#speed').value)) % duration
+        t =
+          (t +
+            Math.max(0, Math.min(0.1, (now - (last ?? now)) / 1000)) * Number($('#speed').value)) %
+          duration
       if (playing || dirty) draw()
     }
     last = now

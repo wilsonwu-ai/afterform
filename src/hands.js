@@ -25,10 +25,13 @@ export function phase(t, still = -1) {
   }
 }
 
-async function geometry() {
-  const res = await fetch(import.meta.env.BASE_URL + 'hand.bin')
-  if (!res.ok) throw Error('Missing hand geometry')
-  const data = await res.arrayBuffer()
+let handData
+async function geometry(indexed = false) {
+  handData ??= fetch(import.meta.env.BASE_URL + 'hand.bin').then((res) => {
+    if (!res.ok) throw Error('Missing hand geometry')
+    return res.arrayBuffer()
+  })
+  const data = await handData
   const [n, count] = new Uint32Array(data, 0, 2)
   const joints = Array.from({ length: 20 }, (_, i) =>
     new T.Vector3().fromArray(new Float32Array(data, 8 + 12 * i, 3)),
@@ -50,6 +53,7 @@ async function geometry() {
     new T.BufferAttribute(new Uint16Array(data, 248 + 20 * n, 4 * n), 4, true),
   )
   geo.computeVertexNormals()
+  if (indexed) return { geo, joints }
   const mesh = geo.toNonIndexed(),
     bary = new Float32Array(count * 3)
   for (let i = 0; i < count; i++) bary[i * 3 + (i % 3)] = 1
@@ -261,5 +265,35 @@ export async function createHands(renderer) {
     u.stepUV.value.set(0, 2 / height)
     renderer.setRenderTarget(null)
     renderer.render(pass, cam)
+  }
+}
+
+// Bake the same hand rig for a static fitting pose and GLB export.
+export async function handFactory() {
+  const { geo, joints } = await geometry(true)
+  const { position, bones, weights } = geo.attributes
+  const pose = Array.from({ length: 17 }, () => new T.Matrix4())
+  const p = new T.Vector3(),
+    q = new T.Vector3(),
+    sum = new T.Vector3()
+  return (grip) => {
+    articulate(pose, joints, 0, true, { curls: [grip * 0.6, grip * 0.86, grip, grip, grip] })
+    pose[0].identity()
+    const shape = new T.BufferGeometry()
+    const coord = position.clone()
+    for (let i = 0; i < position.count; i++) {
+      p.fromBufferAttribute(position, i)
+      sum.set(0, 0, 0)
+      for (let j = 0; j < 4; j++) {
+        q.copy(p).applyMatrix4(pose[bones.array[i * 4 + j]])
+        sum.addScaledVector(q, weights.getComponent(i, j))
+      }
+      const taper = T.MathUtils.clamp(1 - (p.y - 0.008) * 3, 0, 1)
+      coord.setXYZ(i, sum.x * 0.1 * taper, Math.min(0.023, sum.y * 0.1), sum.z * 0.1 * taper)
+    }
+    shape.setAttribute('position', coord)
+    shape.setIndex(geo.index.clone())
+    shape.computeVertexNormals()
+    return shape
   }
 }

@@ -11,7 +11,7 @@ const imagePath = import.meta.env.BASE_URL + 'atlas.webp'
 
 host.innerHTML = `<div class="gallery">
 <div class="pair atlas-title"><h1>Character Atlas</h1>
-<div class="choices"><button id="shuffle">Shuffle</button><button id="share" class="solid">Copy link ↗</button></div></div>
+<div class="choices"><button id="wear" class="solid">Try on in 3D</button><button id="shuffle">Shuffle</button><button id="share" class="solid">Copy link ↗</button></div></div>
 <p>Choose a character, portrait, outfit and pose to build a reference sheet.</p>
 <div id="recipe">${slots
   .map(
@@ -108,6 +108,9 @@ cards.forEach((card, row) => {
       }),
   )
 })
+$('#wear').onclick = () => {
+  location.hash = recipeHash(state).replace('#atlas', '#stylist')
+}
 $('#shuffle').onclick = () => {
   state = state.map((x, i) => (i < 5 ? Math.floor(Math.random() * limits[i]) : x))
   render()

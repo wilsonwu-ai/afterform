@@ -1,0 +1,214 @@
+import * as T from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { dress, disposeLook, fittingAssets } from './tailoring.js'
+import { save } from './save.js'
+
+const v = (...x) => new T.Vector3(...x)
+const angles = [0, 0.72, Math.PI / 2, 0.35, 0.35, Math.PI]
+const slopes = [0.02, 0.06, 0.02, 0.64, -0.48, 0.02]
+
+export function fitting(host) {
+  const renderer = new T.WebGLRenderer({
+    alpha: true,
+    antialias: true,
+    preserveDrawingBuffer: true,
+  })
+  renderer.setPixelRatio(Math.min(1.8, devicePixelRatio))
+  const canvas = renderer.domElement
+  canvas.setAttribute(
+    'aria-label',
+    'Dressed avatar. Drag the background to orbit or pull the garment.',
+  )
+  host.prepend(canvas)
+  const scene = new T.Scene(),
+    cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 40)
+  const controls = new OrbitControls(cam, canvas)
+  controls.minZoom = 0.45
+  controls.maxZoom = 4.8
+  controls.autoRotateSpeed = 2.55
+  const key = new T.DirectionalLight(0xfff7ee, 1.86)
+  const rim = new T.DirectionalLight(0xfff5e5, 1.44)
+  rim.position.set(-3, 4, -3)
+  scene.add(new T.HemisphereLight(0xfafaff, 0xe1d6c9, 1.6), key, rim)
+  const shadow = new T.Mesh(
+    new T.PlaneGeometry(1, 1),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+      vertexShader:
+        'varying vec2 v; void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+      fragmentShader:
+        'varying vec2 v; void main(){gl_FragColor=vec4(.16,.12,.08,.4*exp(-dot(v,v)*18.));}',
+    }),
+  )
+  shadow.rotation.x = -Math.PI / 2
+  const assets = fittingAssets()
+  const current = []
+  let revision = 0,
+    frame = new T.Box3(),
+    drag,
+    closed = true,
+    dirty = true,
+    last = 0,
+    settings
+  const resize = () => {
+    const { clientWidth: w, clientHeight: h } = host
+    if (!w || !h) return
+    renderer.setSize(w, h, false)
+    const size = frame.getSize(v())
+    const half = Math.max(1.08, size.y * 0.612, (size.x * 0.619 * h) / w, (size.z * 0.58 * h) / w)
+    cam.top = half
+    cam.bottom = -half
+    cam.left = (-half * w) / h
+    cam.right = -cam.left
+    cam.updateProjectionMatrix()
+    dirty = true
+  }
+  new ResizeObserver(resize).observe(host)
+  const view = (i, detail = false) => {
+    if (frame.isEmpty()) return
+    const center = frame.getCenter(v())
+    center.y -= 0.005
+    if (detail) {
+      const look = current.at(-1)
+      center.copy(look.head.getWorldPosition(v()))
+    }
+    controls.target.copy(center)
+    cam.position
+      .copy(center)
+      .add(
+        v(5 * sinAngle(i), 5 * Math.sin(slopes[i]), 5 * Math.cos(angles[i]) * Math.cos(slopes[i])),
+      )
+    cam.zoom = detail ? 3.65 : 1
+    cam.updateProjectionMatrix()
+    controls.update()
+    dirty = true
+  }
+  function sinAngle(i) {
+    return Math.sin(angles[i]) * Math.cos(slopes[i])
+  }
+  async function update(s, other, reset) {
+    const id = ++revision
+    const data = await assets
+    if (id !== revision) return
+    const models = await Promise.all((other ? [other, s] : [s]).map((p) => dress(p, data)))
+    if (id !== revision) {
+      models.forEach((m) => disposeLook(m.root))
+      return
+    }
+    for (const m of current) {
+      scene.remove(m.floor)
+      disposeLook(m.root)
+    }
+    current.splice(0, current.length, ...models)
+    key.position.set(
+      ...[
+        [-3, 5, 4],
+        [4, 2, 1],
+        [0, 6, 1.5],
+        [-2, 3, -4],
+      ][s.light],
+    )
+    frame.makeEmpty()
+    const gap = Math.max(0.84, ...models.map((m) => m.box.getSize(v()).x + 0.09))
+    models.forEach((m, i) => {
+      const size = m.box.getSize(v())
+      const center = m.box.getCenter(v())
+      const target = other ? gap * (i - 0.5) : 0
+      m.root.position.x += target - center.x
+      m.floor = shadow.clone()
+      m.floor.position.set(target, 0, center.z)
+      m.floor.scale.set(Math.max(0.96, size.x), Math.max(0.55, size.z), 1)
+      scene.add(m.root, m.floor)
+      frame.union(m.box.translate(v(target - center.x, 0, 0)))
+    })
+    settings = s
+    resize()
+    if (reset || closed) view(s.angle)
+    closed = false
+    dirty = true
+  }
+  const ray = new T.Raycaster()
+  function cast(e) {
+    const r = canvas.getBoundingClientRect()
+    ray.setFromCamera(
+      new T.Vector2(
+        ((e.clientX - r.left) * 2) / r.width - 1,
+        1 - ((e.clientY - r.top) * 2) / r.height,
+      ),
+      cam,
+    )
+  }
+  canvas.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.button !== 0 || !current.length || !e.isPrimary) return
+      cast(e)
+      const look = current.at(-1)
+      const hit = ray.intersectObjects(look.moving, false)[0]
+      if (!hit) return
+      e.stopImmediatePropagation()
+      canvas.setPointerCapture(e.pointerId)
+      controls.enabled = false
+      const plane = new T.Plane().setFromNormalAndCoplanarPoint(
+        cam.getWorldDirection(v()),
+        hit.point,
+      )
+      drag = { plane, at: look.root.worldToLocal(hit.point.clone()), shift: v(), root: look.root }
+    },
+    true,
+  )
+  canvas.addEventListener('pointermove', (e) => {
+    if (!drag) return
+    cast(e)
+    const p = ray.ray.intersectPlane(drag.plane, v())
+    if (p) drag.shift.copy(drag.root.worldToLocal(p)).sub(drag.at).clampLength(0, 0.28)
+    dirty = true
+  })
+  canvas.addEventListener('lostpointercapture', () => {
+    controls.enabled = true
+    drag = null
+    dirty = true
+  })
+  controls.addEventListener('change', () => (dirty = true))
+  function loop(ms) {
+    requestAnimationFrame(loop)
+    if (!current.length || !host.clientWidth || document.hidden) return
+    const dt = Math.min(0.06, (ms - last) / 1000)
+    if (!dirty && !controls.autoRotate && (!settings.wind || dt < 0.032)) return
+    last = ms
+    controls.update(dt)
+    for (const m of current) m.step(ms / 1000, m === current.at(-1) ? drag : null)
+    renderer.render(scene, cam)
+    dirty = false
+  }
+  requestAnimationFrame(loop)
+  return {
+    update,
+    view,
+    controls,
+    resize,
+    png() {
+      renderer.render(scene, cam)
+      const snap = document.createElement('canvas')
+      snap.width = canvas.width
+      snap.height = canvas.height
+      const ctx = snap.getContext('2d')
+      ctx.fillStyle = '#e8e5df'
+      ctx.fillRect(0, 0, snap.width, snap.height)
+      ctx.drawImage(canvas, 0, 0)
+      save(snap.toDataURL(), 'afterform-fitting.png')
+    },
+    async glb(headOnly = false) {
+      const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js')
+      const m = current.at(-1)
+      const copy = (headOnly ? m.head : m.root).clone()
+      copy.position.x = 0
+      const data = await new GLTFExporter().parseAsync(copy, { binary: true, maxTextureSize: 1536 })
+      return new File([data], headOnly ? 'Portrait.glb' : 'Afterform look.glb', {
+        type: 'model/gltf-binary',
+      })
+    },
+  }
+}

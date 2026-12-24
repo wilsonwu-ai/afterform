@@ -3,29 +3,32 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Afterform · Figure studies</title>
+    <title>Afterform · 3D stylist</title>
     <meta
       name="description"
-      content="Pose a hand, drape fabric, mix character references and inspect 3D studies in your browser."
+      content="Choose an avatar, fit a garment, compare fabrics and share a 3D look. No installation required."
     />
-    <meta property="og:title" content="Afterform · Figure studies" />
+    <meta property="og:title" content="Afterform · 3D stylist" />
     <meta
       property="og:description"
-      content="An interactive studio for hand poses, fabric, character references and 3D models."
+      content="Try on designs in 3D. Compare silhouettes, fabrics and poses, then share an interactive look."
     />
-    <meta property="og:image" content="https://wilsonwu-ai.github.io/afterform/materials.jpg" />
+    <meta property="og:image" content="https://wilsonwu-ai.github.io/afterform/stylist.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/mark.svg" />
   </head>
   <body>
     <header>
-      <a href="#hands" class="brand"><img alt="" src="/mark.svg" />Afterform</a>
+      <a href="#stylist" class="brand"><img alt="" src="/mark.svg" />Afterform</a>
       <nav aria-label="Studies">
-        <a href="#hands">Hands</a><a href="#drape">Drape</a><a href="#poses">Poses</a
-        ><a href="#atlas">Atlas</a><a href="#splats">Viewer</a>
+        <a href="#stylist">Stylist</a> <a href="#hands">Hands</a><a href="#drape">Drape</a
+        ><a href="#poses">Poses</a><a href="#atlas">Atlas</a><a href="#splats">Viewer</a>
       </nav>
-      <button id="tools" aria-haspopup="dialog">Toolbox <span>↗</span></button>
+      <button id="tools" aria-label="Toolbox" aria-haspopup="dialog">
+        Toolbox <span>↗</span>
+      </button>
     </header>
+    <main id="stylist" hidden></main>
     <main id="hands" hidden>
       <div class="stage" id="stage">
         <div class="hud">
@@ -66,10 +69,17 @@
     <main id="splats" hidden></main>
     <dialog id="toolbox">
       <div class="pair">
-        <h2>Toolbox</h2>
+        <h2>Studio tools</h2>
         <button id="close" aria-label="Close">✕</button>
       </div>
       <div id="tool-list"></div>
+    </dialog>
+    <dialog id="workspace">
+      <div class="pair">
+        <h2></h2>
+        <button id="leave" aria-label="Close tool">Back to Afterform ✕</button>
+      </div>
+      <iframe title="Afterform tool" allow="fullscreen"></iframe>
     </dialog>
     <script type="module" src="/src/main.js"></script>
   </body>

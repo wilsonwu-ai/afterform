@@ -18,7 +18,7 @@ host.innerHTML = `<div class="gallery"><div class="pair"><h1>Pose library <small
 <button id="ink">Line art</button><button id="depth">Depth</button></div></div>
 <section id="grid"></section><div class="choices pages"><button id="prev">← Previous</button><output></output><button id="next">Next →</button></div></div>
 <dialog id="detail"><div class="pair"><h2></h2><button id="dismiss" aria-label="Close">✕</button></div><div id="strip"></div>
-<div class="choices"><button id="send">Try in Drape ↗</button><button id="compose">Use in Atlas ↗</button><button id="sheet" class="solid">Save five views ↓</button></div></dialog>`
+<div class="choices"><button class="solid" id="fit-pose">Try on avatar</button><button id="send">Try in Drape ↗</button><button id="compose">Use in Atlas ↗</button><button id="sheet" class="solid">Save five views ↓</button></div></dialog>`
 const $ = (q) => host.querySelector(q)
 function inspect(p) {
   selected = p
@@ -66,6 +66,10 @@ $('#strip').onclick = (e) => {
 $('#compose').onclick = () => {
   $('#detail').close()
   location.hash = 'atlas?pose=' + selected.id + '&view=' + angle
+}
+$('#fit-pose').onclick = () => {
+  $('#detail').close()
+  location.hash = 'stylist?pose=' + selected.id + '&view=' + angle
 }
 $('#send').onclick = () => {
   $('#detail').close()

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { contour } from './tools.js'
+import { contour, openTool } from './tools.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { rig, poses, ellipse, limb, lights, shape, release } from './figure.js'
 import { save } from './save.js'
@@ -30,8 +30,8 @@ ${range('Intensity', 'intensity', 0, 200, 100)}${range('Ambient', 'ambient', 0, 
 <div class="choices"><button id="orbit" aria-pressed="false">Auto orbit</button><button id="relight">Reset light</button></div></details>
 <p>Drag a blue point to pose the figure. Drag fabric to pull it, or the background to orbit.</p>
 <details class="skirt-only"><summary>Skirt pattern</summary><svg id="panels" viewBox="0 0 220 120"></svg><button id="cut">Download DXF ↓</button></details>
-<button class="solid" id="save-drape">Save PNG ↓</button>
-<a id="physics" href="${contour}" target="_blank" rel="noopener">NeDO · fabric pressure ↗</a></aside>`
+<button class="solid" id="wear-drape">Try on avatar</button><button class="solid" id="save-drape">Save PNG ↓</button>
+<button id="physics">NeDO · fabric pressure</button></aside>`
 const $ = (q) => host.querySelector(q)
 let renderer,
   scene,
@@ -668,6 +668,20 @@ $('#restore').onclick = () => {
   update()
   pose()
 }
+$('#physics').onclick = () => openTool(contour)
+$('#wear-drape').onclick = () => {
+  const patch = {
+    pose: activePose.id,
+    garment: { Pleated: 4, 'A-line': 2, Shirt: 6, Coat: 3, Puffer: 5, Trousers: 1 }[type],
+    wind: Math.abs(+$('#wind').value),
+    folds: +$('#folds').value,
+    flare: +$('#flare').value,
+    sleeve: $('#sleeves').value === 'Short' ? 43 : 100,
+  }
+  if (skirtType()) patch.length = Math.round(+$('#length').value / 10)
+  else patch.ease = fit === 1 ? 7 : fit < 1 ? 2 : 16
+  location.hash = 'stylist?' + new URLSearchParams(patch)
+}
 $('#save-drape').onclick = () => save(renderer.domElement.toDataURL(), type + '.png')
 $('#cut').onclick = () =>
   save(
@@ -684,6 +698,26 @@ window.addEventListener('try-pose', (e) => {
   select.add(item)
   item.selected = true
   if (activePose.category === 'Standing') type = 'Shirt'
+  if (renderer) {
+    pose()
+    update()
+  }
+})
+window.addEventListener('drape-look', ({ detail: s }) => {
+  type = ['Shirt', 'Trousers', 'A-line', 'Coat', 'Pleated', 'Puffer', 'Shirt'][s.garment]
+  activePose = poses[s.pose]
+  const select = $('#stance')
+  select.querySelector('[data-sent]')?.remove()
+  const item = new Option(activePose.gesture + ' · ' + activePose.stance, s.pose, true, true)
+  item.dataset.sent = 'true'
+  select.add(item)
+  item.selected = true
+  $('#wind').value = s.wind
+  $('#length').value = s.length * 10
+  $('#flare').value = s.flare
+  $('#folds').value = s.folds
+  $('#fit').value = s.ease < 4 ? '0.9' : s.ease > 10 ? '1.18' : '1'
+  $('#sleeves').selectedIndex = s.sleeve < 70 ? 1 : 0
   if (renderer) {
     pose()
     update()

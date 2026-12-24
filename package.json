@@ -13,19 +13,23 @@
     "start": "npm run build && node scripts/studio.mjs",
     "dev": "vite --host 127.0.0.1 --port 5184 --strictPort",
     "build": "vite build",
-    "pages": "npm run setup -- nedo mesh-2-hair && vite build --mode pages --base /afterform/ --outDir dist/pages && node scripts/pages.mjs",
+    "pages": "npm run setup -- nedo mesh-2-hair handcraft && vite build --mode pages --base /afterform/ --outDir dist/pages && node scripts/pages.mjs",
     "test": "node --test tests/*.test.mjs",
     "preview:render": "node scripts/render.mjs",
     "head": ".tools/GNM/.venv/bin/python scripts/head.py",
     "sharp": ".tools/ml-sharp/.venv/bin/sharp predict",
     "cloth": "blender --factory-startup --python scripts/cloth.py --",
     "cloth:check": "blender -b --factory-startup --python-exit-code 1 --python scripts/cloth.py -- --check",
-    "test:browser": "npm run build && node tests/browser.mjs"
+    "test:browser": "npm run build && node tests/browser.mjs",
+    "test:stylist": "npm run build && node tests/stylist.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "5.3.2",
     "@fontsource/ibm-plex-mono": "5.3.2",
+    "@mediapipe/tasks-vision": "0.10.35",
     "@sparkjsdev/spark": "2.4.0",
+    "delaunator": "5.0.1",
+    "firebase": "12.12.0",
     "three": "0.187.0"
   },
   "devDependencies": {

@@ -245,7 +245,7 @@ select {
   color: white;
   background: #2e2e32;
 }
-i {
+:where(#palette) i {
   border-radius: 50%;
   width: 22px;
   height: 22px;

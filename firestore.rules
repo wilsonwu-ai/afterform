@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // The encryption key stays in the owner's browser or an explicitly shared fragment.
+    // A separate unlisted record holds the one-use revocation capability.
+    function validId(id) {return id.matches('^[0-9a-f]{48}$');}
+    match /controls/{id} {
+      allow create: if validId(id)
+        && request.resource.data.keys().hasOnly(['revoke'])
+        && request.resource.data.revoke is string && validId(request.resource.data.revoke)
+        && existsAfter(/databases/$(database)/documents/looks/$(id));
+    }
+    match /looks/{id} {
+      allow get: if validId(id) && 'box' in resource.data;
+      allow create: if validId(id)
+        && existsAfter(/databases/$(database)/documents/controls/$(id))
+        && request.resource.data.keys().hasOnly(['box','iv'])
+        && request.resource.data.iv is bytes && request.resource.data.iv.size()==12
+        && request.resource.data.box is bytes && request.resource.data.box.size()>16
+        && request.resource.data.box.size()<=850000;
+      // Erase the entire encrypted payload in one write, preventing ID reuse.
+      allow update: if 'box' in resource.data
+        && request.resource.data.keys().hasOnly(['revoked'])
+        && request.resource.data.revoked==get(/databases/$(database)/documents/controls/$(id)).data.revoke;
+    }
+  }
+}

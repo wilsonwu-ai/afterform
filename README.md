@@ -1,8 +1,27 @@
 # Afterform
 
-[**Open Afterform in your browser**](https://wilsonwu-ai.github.io/afterform/) · [Build an Atlas recipe](https://wilsonwu-ai.github.io/afterform/#atlas) · [Try photo to splats](https://wilsonwu-ai.github.io/afterform/#splats?study=mina)
+[**Open the 3D stylist**](https://wilsonwu-ai.github.io/afterform/) · [Build an Atlas recipe](https://wilsonwu-ai.github.io/afterform/#atlas) · [Try photo to splats](https://wilsonwu-ai.github.io/afterform/#splats?study=mina)
 
-A Three.js studio for hand animation, clothing folds, character references, pose studies and 3D models. Open **Toolbox → Explore all 11 X references** to find each study and its source. The public site runs without a login. Hands, Drape, Poses, Atlas and Viewer use WebGL 2. The separate Mesh2Hair and NeDO demos require WebGPU. Humanoit and Handcraft open their own sites. The native tools below require a local installation.
+Afterform is an interactive fitting room for comparing outfits on a dressed 3D figure. Start with an avatar, adjust measurements, pick a garment, and try different fabrics and poses. Use **Compare** to pin one version while editing a second. Open **Toolbox → Explore all 11 X references** to find an in-app entry for every study.
+
+[![The Afterform fitting room](docs/stylist.jpg)](https://wilsonwu-ai.github.io/afterform/)
+
+## Try a fitting
+
+1. **Avatar** offers four starting characters and editable dimensions. Fit an adult headshot you have permission to use. Browser-based MediaPipe detects 468 points to build a textured face, with a preset hairstyle and an adjustable skin tone. Use **Head GLB** to download the result. Face data uses MediaPipe's expression scores.
+2. **Style** offers seven garment cuts and six material presets. **Import** accepts a square fabric print or a two-panel trapezoidal skirt DXF in millimeters. A print wraps around the chosen cut. It cannot infer a pattern from an outfit photo. The sample DXF works directly in the browser.
+3. **Pose** offers 528 combinations. Drag the background to orbit or pull the fabric. **Atlas → Try on in 3D**, **Poses → Try on avatar**, **Hands → Apply grip to stylist** and **Drape → Try on avatar** transfer selections to the fitting room. Drape transfers preset and slider settings. The finger tool transfers average curl. **In Viewer** opens a static GLB of the dressed avatar.
+4. **Save to wardrobe** stores a character, garment or complete look. **Share look** creates a separate interactive snapshot for anyone with its link. The snapshot includes the current outfit and avatar, including any portrait, print and measurements. Recipients can edit a copy without changing your original. Revoke access from Wardrobe. Revocation cannot retrieve previous downloads or copies.
+
+The studio runs without installation or sign-in in a WebGL 2 browser. Handcraft, Mesh2Hair and the six NeDO studies open inside the studio. Mesh2Hair and NeDO require WebGPU. NeDO's pressure study uses its own demonstration dress and body. The integrated stylist uses parameterized surfaces, a spring response to wind, and local fabric pulling. The fit estimate compares target waist circumference to body waist. This is a visual aid. It cannot certify pressure, comfort, size or manufacturing tolerances. Some joint positions can intersect fabric.
+
+The online character, pattern and portrait workflows are browser interpretations of the references. The full Humanoit editor and its private asset pack, native AC9/Blender solver, charbaby and Google GNM model remain optional desktop tools. The public site contains no MetaHuman character files.
+
+## Wardrobe privacy
+
+Previewing files runs on the device. Only explicit saves or shared snapshots upload encrypted records to Firestore. The wardrobe index, labels, AES-GCM keys and revocation controls stay in the current browser's site storage. Client links contain the key in the URL fragment. Treat each link like the file itself. Deleting a save or revoking a link erases the encrypted payload. Clearing browser data loses the local keys and ability to revoke. Export an unencrypted JSON backup for moving between devices and protect it like the original files. This is a prototype for non-sensitive, authorized assets.
+
+The database is configured separately from Pages. Its public web app identifiers are in `src/firebase-web.json`. Rules in `firestore.rules` allow size-limited encrypted record creation, individual reads and a one-time revocation. There is no collection listing or general edit permission. Anonymous record creation can consume the free project quota. Consider App Check and account-based access before a large rollout. Forks should provision their own Firebase project, deploy the rules and replace the web config.
 
 [![Wire, prism, plaster, chrome and ember transitions on articulated 3D hands](docs/materials.jpg)](docs/hands.mp4)
 
@@ -23,6 +42,7 @@ Open [Afterform on this computer](http://127.0.0.1:5183/). On macOS, you can als
 
 | Workspace | Try it |
 | --- | --- |
+| [Stylist](http://127.0.0.1:5183/) | Choose an avatar and a garment, compare changes, then export or share a look. |
 | [Hands](http://127.0.0.1:5183/#hands) | Scrub the loop, pause on a material, drag to orbit, or select **Pose hand** to curl and mirror individual fingers. Double-click the stage for a clean view. Save a PNG with the download button. |
 | [Drape](http://127.0.0.1:5183/#drape) | Drag a blue joint, pull the cloth, change wind or skirt length, and switch to line art. Expand **Skirt pattern** to export two panel outlines in millimetres. |
 | [Poses](http://127.0.0.1:5183/#poses) | Search 528 combinations of 24 gestures and 22 stances. Switch between clay, line art and depth. Select a study to save five views individually or together, send the pose to Drape, or use it in Atlas. |
@@ -102,6 +122,7 @@ The separate [Apple SHARP](https://github.com/apple-aiml-research/ml-sharp) adap
 npm run dev
 npm test
 npm run test:browser
+npm run test:stylist
 npm run preview:render
 ```
 
@@ -109,7 +130,7 @@ The development server runs on port 5184. Browser checks and video rendering use
 
 ### Public deployment
 
-Pushes to main run [the Pages workflow](.github/workflows/pages.yml). The build tests the studio, compiles two standalone WebGPU tools at pinned revisions and publishes only `dist/pages`. The website includes the corresponding Mesh2Hair source archive and third-party notices. For a local production build, run `npm ci` and `npm run pages` with Node.js 22.12+ and Bun. To exercise the published site, run `STUDIO_URL=https://wilsonwu-ai.github.io/afterform/ node tests/browser.mjs`.
+Pushes to main run [the Pages workflow](.github/workflows/pages.yml). The build tests the studio, compiles Handcraft and two embedded WebGPU tools at pinned revisions and publishes only `dist/pages`. The website includes the corresponding Mesh2Hair source archive and third-party notices. For a local production build, run `npm ci` and `npm run pages` with Node.js 22.12+ and Bun. To exercise the published site, run `STUDIO_URL=https://wilsonwu-ai.github.io/afterform/ node tests/browser.mjs` and `STUDIO_URL=https://wilsonwu-ai.github.io/afterform/ node tests/stylist.mjs`. The optional `CLOUD_CHECK=1` test creates and revokes a sample client copy.
 
 ## Sources and privacy
 

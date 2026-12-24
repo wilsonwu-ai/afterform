@@ -12,7 +12,7 @@ host.innerHTML = `<div class="comparison"><div id="before" hidden><img alt="Sour
 <label class="solid" for="model">Open local file ↑</label>
 <input id="model" type="file" accept=".ply,.spz,.splat,.ksplat,.glb,.png,.jpg,.jpeg,.webp" hidden>
 <p>Open a splat, GLB or portrait. For a photo relief, use a cutout or plain background. The back mirrors the front. Files stay on this device.</p>
-<button id="mina">Try Mina · photo to splats</button>
+<button class="solid" id="return-fit">Dress an avatar</button><button id="mina">Try Mina · photo to splats</button>
 <output id="filename"></output>
 <div id="compare-options" hidden><div class="choices"><button id="compare" aria-pressed="true">Compare</button><button id="shadow" aria-pressed="true">Shadow</button></div>
 <details><summary>Photo relief settings</summary><label>Detail<select id="quality"><option value="480">Preview · 480 px</option><option value="800" selected>Standard · 800 px</option><option value="1600">Fine · 1600 px</option></select></label>
@@ -289,7 +289,14 @@ $('#mina').onclick = () => {
   $('#shadow').setAttribute('aria-pressed', 'true')
   load('mina', 'Mina')
 }
+$('#return-fit').onclick = () => (location.hash = 'stylist')
 export function openStudy() {
+  const activeFile = host.fittingFile
+  if (activeFile) {
+    delete host.fittingFile
+    load(activeFile, activeFile.name)
+    return
+  }
   if (location.hash === '#splats?study=mina') $('#mina').click()
   else if (!model && !token) load(0, 'Balance')
 }
