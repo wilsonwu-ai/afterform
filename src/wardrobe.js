@@ -21,7 +21,7 @@ export function saved() {
     })
     .sort((a, b) => b.date - a.date)
 }
-export async function storeLook(input, name, kind) {
+export async function storeLook(input, name, kind, present = false) {
   const data = new TextEncoder().encode(JSON.stringify(input))
   if (data.byteLength > 849980) throw Error('Please use a smaller print or portrait.')
   const key = random(32),
@@ -29,7 +29,7 @@ export async function storeLook(input, name, kind) {
     id = hex(random(24)),
     revoke = hex(random(24))
   const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aes(key), data)
-  const entry = { name, kind, id, key: hex(key), revoke, date: Date.now() }
+  const entry = { name, kind, present, id, key: hex(key), revoke, date: Date.now() }
   const batch = writeBatch(db)
   batch.set(record(id), {
     box: Bytes.fromUint8Array(new Uint8Array(ciphertext)),
@@ -60,6 +60,14 @@ export async function erase({ id, revoke }) {
   await setDoc(record(id), { revoked: revoke })
   localStorage.removeItem(slot + id)
 }
-export function shareLink({ id, key }) {
-  return location.origin + location.pathname + '#stylist?look=' + id + '.' + key
+export function shareLink({ id, key, present }) {
+  return (
+    location.origin +
+    location.pathname +
+    '#stylist?look=' +
+    id +
+    '.' +
+    key +
+    (present ? '&present=1' : '')
+  )
 }

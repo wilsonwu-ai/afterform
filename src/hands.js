@@ -276,8 +276,10 @@ export async function handFactory() {
   const p = new T.Vector3(),
     q = new T.Vector3(),
     sum = new T.Vector3()
-  return (grip) => {
-    articulate(pose, joints, 0, true, { curls: [grip * 0.6, grip * 0.86, grip, grip, grip] })
+  return (grip, fingers) => {
+    articulate(pose, joints, 0, true, {
+      curls: fingers?.map((n) => n / 100) || [grip * 0.6, grip * 0.86, grip, grip, grip],
+    })
     pose[0].identity()
     const shape = new T.BufferGeometry()
     const coord = position.clone()

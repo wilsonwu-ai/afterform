@@ -1,3 +1,7 @@
+import { showcase, showcaseMode } from './show.js'
+import { enableFace, expressions } from './expression.js'
+import { atelier, panel, board, dialogs } from './atelier.js'
+import { blocks, patchFor, draftFor } from './spec.js'
 import './stylist.css'
 import {
   fresh,
@@ -30,7 +34,13 @@ let state = fresh(),
   version = 0,
   libraryVersion = 0
 const base = import.meta.env.BASE_URL
-const tabs = { design: 'Style', avatar: 'Avatar', pose: 'Pose', saved: 'Wardrobe' }
+const tabs = {
+  design: 'Style',
+  pattern: 'Pattern',
+  avatar: 'Avatar',
+  pose: 'Pose',
+  saved: 'Wardrobe',
+}
 const range = (field, title, unit = '', min = ranges[field][0], max = ranges[field][1]) =>
   `<label class="slider">${title}<output data-unit="${unit}"></output><input aria-label="${title}" data-field="${field}" type="range" min="${min}" max="${max}"></label>`
 const file = (id, name, accept = 'image/png,image/jpeg,image/webp') =>
@@ -54,13 +64,15 @@ host.innerHTML = `
 <div class="salon">
  <div class="runway">
   <div class="caption"><small>FITTING ROOM</small><h1></h1><span></span></div>
-  <div class="top-tools"><button id="compare-look">Compare</button><button id="rotate-look" aria-pressed="false">Rotate</button></div>
+  <div class="top-tools"><button id="present-look">Present</button><button id="compare-look">Compare</button><button id="rotate-look" aria-pressed="false">Rotate</button></div>
   <div class="runway-controls"><div class="compare-labels" hidden><span>A · Pinned</span><span>B · Editing</span></div>
     <div class="camera-row">${toolbar(modes, 'angle')}<button id="close-up">Face</button></div>
     <small>Drag to orbit · Scroll to zoom · Pull the fabric</small>
   </div>
+  <div id="stretch-key" hidden><b>Estimated stretch</b><span>1%+</span><span>5%+</span><span>10%+</span></div>
   <output id="working" role="status">Preparing the fitting room…</output>
  </div>
+${board}
 </div>
 <div class="inspector">
 <div class="rail-title"><h2>3D stylist</h2><button id="reset-look">Reset</button></div>
@@ -68,9 +80,12 @@ host.innerHTML = `
   .map(([key, label]) => `<button data-tab="${key}">${label}</button>`)
   .join('')}</div>
 <div class="rail-content">
+<section data-panel="pattern" hidden>${panel}</section>
 <section data-panel="design">
+<div class="row-title"><h3>Showroom</h3><div class="choices">${toolbar(['Studio', 'Villa', 'Dusk'], 'room')}</div></div>
 <div class="row-title"><h3>Garment</h3><button data-tab="avatar" id="who"></button></div>
 <div class="samples cuts">${designs.map(([name], i) => `<button data-cut="${i}" aria-label="${name}"><img alt="" src="${base}cut-${i}.jpg"><span>${name}</span></button>`).join('')}<button id="add-design" class="add"><b>+</b>Import</button></div>
+<button id="open-pattern" data-tab="pattern">Draft a pattern or import a tech pack →</button>
 <div id="import-design" hidden><p>Apply an image as a repeating fabric print or fit a two-panel skirt pattern in millimeters.</p><div class="actions">${file('fabric-file', 'Print')}${file('pattern-file', 'DXF', '.dxf')}<button id="example-dxf">Sample DXF ↓</button></div></div>
 <h3>Fabric</h3>
 <div class="swatches">${palette.map((c) => `<button aria-label="Color ${c}" data-dye="${c}" style="--color:${c}"></button>`).join('')}<input type="color" data-field="color" aria-label="Custom color"></div>
@@ -80,17 +95,20 @@ host.innerHTML = `
   'fabric',
 )}</div><p id="hand-feel"></p>
 <div class="row-title"><h3>Fit and movement</h3><small id="fit-status"></small></div>
-<div class="sliders">${range('ease', 'Waist ease', ' cm')}${range('length', 'Length below waist', ' cm')}${range('sleeve', 'Sleeve length', '%')}${range('flare', 'Flare', '%')}${range('folds', 'Folds', '%')}${range('wind', 'Breeze', '%')}</div>
+<div class="sliders">${range('ease', 'Waist ease', ' cm')}${range('length', 'Length below waist', ' cm')}${range('sleeve', 'Sleeve length', '%')}${range('flare', 'Flare', '%')}${range('folds', 'Folds', '%')}${range('wind', 'Breeze', '%')}${range('stiffness', 'Stiffness', '%')}</div>
 <p id="fit-note"></p>
 <div class="actions"><button id="pressure">NeDO dress demo</button><button id="to-drape">Study folds</button></div>
 </section>
 <section data-panel="avatar" hidden>
 <h3>Character</h3>
 <div class="samples people">${people.map(([name], i) => `<button data-person="${i}"><i style="background-image:url('${base}atlas.webp');background-position:${(i * 100) / 3}% 50%"></i><span>${name}</span></button>`).join('')}</div>
-<h3>Portrait</h3>
+${expressions}<h3>Portrait</h3>
 <div class="actions">${file('portrait-file', 'Fit headshot')}<button id="default-face">Restore face</button></div>
-<p>Use a clear, front-facing adult portrait you have permission to use. Face fitting runs on this device. Hair uses the selected character’s style.</p>
+<p>Use a clear, front-facing adult portrait you have permission to use. Face fitting runs on this device. Choose the hair and jaw settings below.</p>
 <label class="tone">Skin tone<input type="color" data-field="skin"></label>
+<h3>Hair</h3><div class="choices">${toolbar(['Fringe', 'Coils', 'Waves', 'Crop'], 'hair')}</div>
+<label class="tone">Hair color<input type="color" data-field="hairColor"></label>
+<div class="sliders">${range('jaw', 'Jaw width', '%')}${range('shoulders', 'Shoulders', '%')}</div>
 <h3>Body measurements</h3>
 <div class="sliders">${range('height', 'Stature', ' cm')}${range('chest', 'Chest', ' cm')}${range('waist', 'Waist', ' cm')}${range('hips', 'Hips', ' cm')}</div>
 <p>These measurements shape a style preview. They do not predict pressure, comfort or the size to order.</p>
@@ -102,6 +120,8 @@ host.innerHTML = `
 <label>All 528 poses<select id="pose-index" data-field="pose">${poses.map((p) => `<option value="${p.id}">${p.gesture} · ${p.stance}</option>`).join('')}</select></label>
 <div class="actions"><a href="#poses">Browse pose library →</a></div>
 <div class="sliders">${range('grip', 'Hand curl', '%')}</div>
+<p><a href="#hands">Pose individual fingers in Hands →</a></p>
+<h3>Shading</h3><div class="choices">${toolbar(['Material', 'Line art', 'Notan'], 'study')}</div>
 <h3>Lighting</h3><div class="choices">${toolbar(['Studio', 'Side', 'Top', 'Rim'], 'light')}</div>
 <p>Try a standing pose and a seated pose before deciding on a hem. Extreme bends may intersect the fabric.</p>
 </section>
@@ -123,8 +143,44 @@ host.innerHTML = `
 <button class="solid" id="confirm-save"></button>
 <output role="status"></output>
 <div id="link-box" hidden><label>Client link<input readonly></label><button type="button" id="copy-client">Copy link</button></div></form>
-</dialog>`
+</dialog>${dialogs}${showcase}`
 const stage = fitting($('.runway'))
+let strain = false,
+  pieces = false
+const faceControls = enableFace({ $, all, stage, get: () => state, apply, message })
+const work = atelier({
+  $,
+  all,
+  get: () => state,
+  apply,
+  download,
+  message,
+  stretch: (on) => {
+    strain = on
+    $('#stretch-key').hidden = !on
+    redraw()
+  },
+  mapping: (on) => {
+    pieces = on
+    redraw()
+  },
+})
+const title = () =>
+  state.draft ? 'Custom ' + blocks[state.garment].toLowerCase() : designs[state.garment][0]
+const show = showcaseMode({
+  $,
+  all,
+  stage,
+  get: () => state,
+  apply,
+  title,
+  tab,
+  share: () => popup(true),
+})
+$('#present-look').onclick = () => {
+  pinned = null
+  show.open()
+}
 let timeout
 function message(text, sticky = false) {
   clearTimeout(timeout)
@@ -143,6 +199,10 @@ function tab(key) {
   for (const el of all('[data-panel]')) el.hidden = el.dataset.panel !== key
   choice('.sty-tabs button', 'tab', key)
   $('.rail-content').scrollTop = 0
+  work.placement()
+  if (key !== 'avatar') faceControls.stop()
+  if (key !== 'pattern' && pieces) $('#map-pieces').click()
+  if (key !== 'pattern' && strain) $('#strain').click()
   if (key === 'saved') refreshLibrary()
   if (key === 'pose')
     for (const b of all('[data-stance]')) {
@@ -153,12 +213,22 @@ function tab(key) {
 function labels() {
   const s = state,
     personName = s.portrait ? 'Custom' : people[s.avatar][0]
-  $('.caption h1').textContent = designs[s.garment][0]
+  $('.caption h1').textContent = title()
+  $('.caption small').textContent = ['FITTING ROOM', 'VILLA  /  DAY', 'VILLA  /  DUSK'][s.room]
+  $('.salon').dataset.room = s.room
+  $('#open-pattern').textContent = s.draft
+    ? 'Edit pattern and measurements →'
+    : 'Draft a pattern or import a tech pack →'
+  work.render(pinned)
+  faceControls.sync()
   $('.caption span').textContent =
     personName + ' · ' + textiles[s.fabric][0] + ' · ' + s.height + ' cm'
   $('#who').textContent = personName + ' / Change'
   for (const [attr, key] of [
     ['cut', 'garment'],
+    ['room', 'room'],
+    ['study', 'study'],
+    ['hair', 'hair'],
     ['fabric', 'fabric'],
     ['person', 'avatar'],
     ['dye', 'color'],
@@ -177,7 +247,9 @@ function labels() {
     if (control.type === 'range') {
       const out = control.previousElementSibling
       out.value = s[k] + out.dataset.unit
-      control.parentElement.hidden = k === 'flare' && !skirt(s.garment)
+      control.parentElement.hidden =
+        (k === 'flare' && !skirt(s.garment)) ||
+        Boolean(s.draft && ['length', 'sleeve', 'flare', 'ease'].includes(k))
     }
   }
   $('#print-settings').hidden = !s.print
@@ -186,7 +258,7 @@ function labels() {
   const { room, waist, description } = fitNotes(s)
   $('#fit-status').textContent = description
   $('#fit-note').textContent =
-    (s.patternWaist ? 'DXF waist ' : 'Target waist ') +
+    (s.draft ? 'Draft waist ' : s.patternWaist ? 'DXF waist ' : 'Target waist ') +
     waist +
     ' cm · Body ' +
     s.waist +
@@ -200,7 +272,7 @@ async function redraw(reset = false) {
   const rev = ++version
   labels()
   try {
-    await stage.update(state, pinned, reset)
+    await stage.update(state, pinned, reset, strain, pieces)
     if (rev === version && $('#working').value.startsWith('Preparing')) message('')
   } catch (e) {
     failure(e)
@@ -211,17 +283,24 @@ function apply(patch, reset = false) {
   state = validate({ ...state, ...patch })
   return redraw(reset)
 }
+for (const b of all('[data-study]')) b.onclick = () => apply({ study: +b.dataset.study })
+for (const b of all('[data-room]')) b.onclick = () => apply({ room: +b.dataset.room })
+for (const b of all('[data-hair]')) b.onclick = () => apply({ hair: +b.dataset.hair })
 for (const b of all('[data-forward]')) b.onclick = () => $('#' + b.dataset.forward).click()
 for (const b of all('[data-tab]')) b.onclick = () => tab(b.dataset.tab)
 for (const b of all('[data-person]')) b.onclick = () => apply(person(+b.dataset.person), true)
-for (const b of all('[data-cut]')) b.onclick = () => apply(design(+b.dataset.cut))
+for (const b of all('[data-cut]'))
+  b.onclick = () => {
+    work.reset()
+    apply(design(+b.dataset.cut))
+  }
 for (const b of all('[data-dye]')) b.onclick = () => apply({ color: b.dataset.dye, print: null })
 for (const b of all('[data-light]')) b.onclick = () => apply({ light: +b.dataset.light })
 for (const b of all('[data-fabric]')) b.onclick = () => apply({ fabric: +b.dataset.fabric })
 for (const b of all('[data-stance]')) b.onclick = () => apply({ pose: +b.dataset.stance }, true)
 for (const b of all('[data-angle]'))
   b.onclick = () => {
-    state.angle = +b.dataset.angle
+    state = { ...state, angle: +b.dataset.angle }
     stage.view(state.angle)
     labels()
   }
@@ -230,6 +309,7 @@ for (const input of all('[data-field]')) {
   input.oninput = () => {
     const k = input.dataset.field
     state = { ...state, [k]: input.type === 'color' ? input.value : +input.value }
+    if (k === 'grip') state.fingers = null
     if (k === 'color') state.print = null
     if (k === 'ease') state.patternWaist = 0
     labels()
@@ -249,6 +329,7 @@ $('#compare-look').onclick = () => {
 $('#reset-look').onclick = () => {
   pinned = null
   state = fresh()
+  work.reset()
   if (stage.controls.autoRotate) $('#rotate-look').click()
   history.replaceState(null, '', '#stylist')
   tab('design')
@@ -358,6 +439,7 @@ for (const b of all('[data-file]')) {
         const data = JSON.parse(await file.text())
         if (data?.afterform !== 1) throw Error('Select an exported Afterform JSON file.')
         patch = validate(data.look)
+        work.reset()
         tab('design')
       } else if (field.id === 'pattern-file') patch = fromPattern(await file.text())
       else patch = await prepareImage(file, face)
@@ -375,8 +457,7 @@ const status = $('#save-panel output')
 const copyBox = $('#link-box input')
 function popup(share) {
   $('#save-panel h2').textContent = share ? 'Share a client copy' : 'Save privately'
-  $('#look-title').value =
-    designs[state.garment][0] + ' · ' + (state.portrait ? 'Custom' : people[state.avatar][0])
+  $('#look-title').value = title() + ' · ' + (state.portrait ? 'Custom' : people[state.avatar][0])
   $('#save-kind').value = 'look'
   $('#save-kind').parentElement.hidden = share
   $('#save-info').textContent = share
@@ -412,7 +493,7 @@ $('#save-panel form').onsubmit = async (e) => {
         : kind === 'garment'
           ? pick(state, garmentKeys)
           : state
-    const entry = await storeLook(payload, name, kind)
+    const entry = await storeLook(payload, name, kind, share && show.isOpen())
     status.value = ''
     if (share) {
       $('#confirm-save').hidden = true
@@ -471,6 +552,7 @@ async function refreshLibrary() {
     btns[0].onclick = async () => {
       try {
         const next = await openLook(entry)
+        work.reset()
         await apply(
           entry.kind === 'avatar'
             ? pick(next, avatarKeys)
@@ -535,6 +617,11 @@ export async function stylist() {
       query.has(key) && /^\d+$/.test(query.get(key)) && Number(query.get(key)) < limit
         ? Number(query.get(key))
         : null
+    if (query.has('grip')) state.fingers = null
+    if (query.has('fingers'))
+      state.fingers = validate({ fingers: query.get('fingers').split(',').map(Number) }).fingers
+    const room = get('room', 3)
+    if (room !== null) state.room = room
     const who = get('character', 4),
       face = get('portrait', 4),
       cut = get('outfit', 4) ?? get('garment', designs.length)
@@ -548,7 +635,49 @@ export async function stylist() {
       if (n !== null && n >= ranges[k][0]) state[k] = n
     }
   }
+  if (!query.has('look') && query.get('collection') === '01') {
+    const sample = {
+      ...fresh(),
+      ...person(2),
+      ...design(2),
+      color: '#33465c',
+      angle: 1,
+      smile: 38,
+      wind: 14,
+    }
+    state = validate({
+      ...sample,
+      ...patchFor(2, {
+        ...draftFor(sample),
+        chest: 104,
+        waist: 82,
+        hips: 112,
+        shape: 2,
+        neck: 1,
+        front: 1,
+        fall: 1,
+        sleeve: 54,
+        cuff: 21,
+        drop: 12,
+        length: 105,
+        hem: 204,
+      }),
+    })
+    work.reset()
+    pinned = null
+  }
+  if (query.has('look') || query.has('garment') || query.has('outfit')) work.reset()
+  if (!query.has('look') && route === 'pattern' && Object.hasOwn(blocks, query.get('block')))
+    work.start(+query.get('block'))
   if (!initialized || query.size) await redraw(true)
   else stage.resize()
+  if (query.get('face') === '1') stage.view(0, true)
+  if (
+    query.get('present') === '1' &&
+    !host.hidden &&
+    revision === routeVersion &&
+    !$('#working').value.includes('revoked')
+  )
+    await show.open()
   initialized = true
 }

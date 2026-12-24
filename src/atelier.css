@@ -1,0 +1,347 @@
+.villa {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 72%;
+  pointer-events: none;
+}
+[data-room='2'] .villa {
+  filter: brightness(0.59) saturate(1.29) sepia(0.3);
+}
+.salon:not([data-room='0']) .caption,
+.salon:not([data-room='0']) .runway-controls small {
+  background: #fffdf5ec;
+  border-radius: 8px;
+  padding: 9px 12px;
+  width: fit-content;
+}
+.salon:not([data-room='0']) .runway-controls small {
+  margin: 5px auto 0;
+  padding: 4px 10px;
+}
+#stylist #open-pattern {
+  margin-top: 10px;
+  padding: 8px 0;
+  color: #914121;
+}
+#stylist .choices.blocks {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  flex-wrap: nowrap;
+}
+#stylist .choices.blocks button:not(#grid button) {
+  padding: 9px 1px;
+}
+#stylist #import-pack {
+  margin: 10px 0;
+}
+.salon.drafting {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(314px, 1fr);
+}
+.drafting .caption h1 {
+  font-size: 19px;
+}
+.drafting .top-tools {
+  flex-direction: column;
+}
+.drafting .runway-controls small {
+  display: none;
+}
+#stylist .drafting .camera-row button:not(#grid button) {
+  padding: 7px;
+  font-size: 11px;
+}
+#board {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid #ded9d0;
+  background: #f9f8f4;
+  overflow: hidden;
+}
+#board .pair {
+  padding: 15px 16px;
+  font-size: 14px;
+  gap: 6px;
+}
+#board #board-info .pair {
+  padding-top: 8px;
+  justify-content: center;
+}
+#board-info > span {
+  font-size: 11px;
+  color: #645a51;
+  display: block;
+  text-align: center;
+  padding: 12px 6px 0;
+}
+#board button:not([aria-pressed='true']),
+.draft-dialog button:not(.solid) {
+  background: #ebe8e2;
+}
+#board .pair button {
+  white-space: nowrap;
+}
+#paper,
+#sheet-dialog > div:nth-child(2) {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background-color: #fffefa;
+  background-image: radial-gradient(#b6ad9d88 0.8px, transparent 0.9px);
+  background-size: 14px 14px;
+  border-block: 1px solid #e1ddd6;
+}
+#paper svg {
+  position: absolute;
+  inset: 5%;
+  height: 90%;
+  width: 90%;
+}
+[data-piece] {
+  cursor: pointer;
+}
+[data-piece]:hover path:first-child,
+[data-piece]:focus path:first-child {
+  fill: #ffd6c2;
+}
+#small-board #board {
+  border: 1px solid #dfdcd4;
+  border-radius: 9px;
+  margin-top: 12px;
+}
+#small-board #paper {
+  height: 210px;
+  flex: none;
+}
+#small-board #board .pair {
+  padding: 5px 9px;
+}
+#small-board #board-info > span {
+  display: none;
+}
+#instructions {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+#instructions input,
+.measure-grid input,
+#trace input[type='number'] {
+  background: white;
+  border: 1px solid #d5d1ca;
+  border-radius: 6px;
+  padding: 8px;
+  min-width: 0;
+  width: 100%;
+  font: 13px var(--mono);
+  cursor: text;
+}
+#instructions input {
+  font: 13px inherit;
+}
+#draft-status,
+.draft-dialog p,
+#sheet-dialog p,
+#construction ol {
+  display: block;
+  font-size: 12px;
+  color: #665a50;
+  margin-top: 6px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+#modifiers h3 {
+  margin: 12px 0 6px;
+  font-size: 12px;
+}
+#stylist #modifiers button:not(#grid button) {
+  flex: 1;
+  padding: 8px 5px;
+  white-space: nowrap;
+}
+.measure-grid,
+.pack-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px 12px;
+}
+#stylist .measure-grid label,
+.pack-options label,
+#trace label {
+  margin: 0;
+  font-size: 12px;
+  position: relative;
+  min-width: 0;
+  display: block;
+}
+.measure-grid input,
+.draft-dialog select {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+}
+#dimensions small {
+  position: absolute;
+  bottom: 10px;
+  right: 27px;
+  color: #aa3b13;
+  font: 11px var(--mono);
+  pointer-events: none;
+}
+#pack-values small {
+  color: #7a6e61;
+  display: block;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+#pack-values small.from-file {
+  color: #21644a;
+}
+#stylist .draft-dialog {
+  width: min(94vw, 580px);
+  border: 0;
+  background: #f9f8f5;
+  color: var(--ink);
+  max-height: 92dvh;
+  overflow: auto;
+}
+#stylist #sheet-dialog {
+  width: min(94vw, 900px);
+}
+#sheet-dialog > div:nth-child(2) {
+  margin: 15px 0;
+}
+#sheet-dialog svg {
+  width: 100%;
+  height: 64dvh;
+}
+#stylist .warning,
+#pack-warnings {
+  color: #994318;
+}
+#construction,
+#edits {
+  font-size: 12px;
+  margin: 14px 0;
+  cursor: pointer;
+}
+#stretch-key {
+  position: absolute;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  left: 50%;
+  bottom: 12%;
+  background: #231f1edb;
+  padding: 7px;
+  gap: 8px;
+  transform: translateX(-50%);
+  border-radius: 7px;
+  font-size: 11px;
+  color: white;
+  width: max-content;
+  max-width: 94%;
+  pointer-events: none;
+}
+#stretch-key span {
+  color: #ffdb54;
+}
+#stretch-key span:nth-child(3) {
+  color: #ff9852;
+}
+#stretch-key span:last-child {
+  color: #ff6666;
+}
+#trace canvas {
+  width: 100%;
+  height: auto;
+  max-height: 46dvh;
+  object-fit: contain;
+  cursor: crosshair;
+}
+#trace .pack-options {
+  margin: 10px 0;
+}
+@media (max-width: 740px) {
+  #stylist .sty-tabs {
+    padding: 0 9px;
+    gap: 1px;
+  }
+  #stylist .sty-tabs button:not(#grid button) {
+    padding: 11px 4px;
+    font-size: 12px;
+  }
+  #stylist .caption {
+    padding: 6px 8px;
+  }
+  #stylist #small-board #paper {
+    height: 155px;
+  }
+  #stylist .draft-dialog {
+    padding: 15px;
+  }
+  #stylist .rail-content {
+    padding-inline: 12px;
+  }
+  #stylist .draft-dialog input,
+  #instructions input,
+  .measure-grid input {
+    font-size: 16px;
+  }
+  #stylist .draft-dialog h2 {
+    font-size: 16px;
+  }
+}
+@media (max-width: 380px) {
+  #stylist .sty-tabs button:not(#grid button) {
+    font-size: 11px;
+  }
+  #stylist .inspector .choices button:not(#grid button) {
+    padding: 7px;
+  }
+}
+@media (max-height: 580px) {
+  #board .pair {
+    padding: 5px;
+  }
+  #board-info > span {
+    display: none;
+  }
+}
+#paper [data-grip] {
+  cursor: ew-resize;
+  touch-action: none;
+}
+#paper [data-ratio='0'] {
+  cursor: ns-resize;
+}
+#paper [data-grip]:hover {
+  stroke: #73320e;
+  stroke-width: 1.3;
+}
+#paper [data-piece] path + path {
+  pointer-events: none;
+}
+#paper [data-grip] {
+  pointer-events: all;
+}
+#paper svg {
+  touch-action: none;
+}
+#stylist #instructions input {
+  font: 13px var(--mono);
+}
+#stylist #board-info > span {
+  font-size: 11px;
+}
+#stylist .draft-shortcuts {
+  gap: 6px;
+}
+#stylist .inspector .choices button:not(#grid button):not([aria-pressed='true']):hover {
+  color: #923614;
+}

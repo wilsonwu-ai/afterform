@@ -2,15 +2,29 @@
 
 [**Open the 3D stylist**](https://wilsonwu-ai.github.io/afterform/) · [Build an Atlas recipe](https://wilsonwu-ai.github.io/afterform/#atlas) · [Try photo to splats](https://wilsonwu-ai.github.io/afterform/#splats?study=mina)
 
-Afterform is an interactive fitting room for comparing outfits on a dressed 3D figure. Start with an avatar, adjust measurements, pick a garment, and try different fabrics and poses. Use **Compare** to pin one version while editing a second. Open **Toolbox → Explore all 11 X references** to find an in-app entry for every study.
+Afterform is an interactive fitting room for comparing outfits on a dressed 3D figure. Start with an avatar, adjust measurements, pick a garment, and try different fabrics and poses. Use **Compare** to pin one version while editing a second. Open **Toolbox → Explore all 21 X references** to find an in-app entry for every study.
 
-[![The Afterform fitting room](docs/stylist.jpg)](https://wilsonwu-ai.github.io/afterform/)
+[![A pleated dress shown with its pattern and finished measurements](docs/collection.jpg)](https://wilsonwu-ai.github.io/afterform/#stylist?collection=01&present=1)
+
+## From pattern to model
+
+[Open the sample dress in presentation mode](https://wilsonwu-ai.github.io/afterform/#stylist?collection=01&present=1) or [start in Pattern](https://wilsonwu-ai.github.io/afterform/#stylist?panel=pattern&collection=01). The examples run in a browser.
+
+1. Choose **Shirt**, **Dress** or **Skirt**. **Fit to avatar** sets starting circumferences with ease. Changing the avatar after drafting preserves the garment measurements. Other looks use a simplified base block when you begin drafting.
+2. Choose **Tech pack** for an XLSX, CSV, TSV or text PDF with labeled English measurement rows. **Sample pack** includes three sizes. Select a page or sheet, size column and unmarked units. Verify every value. Flat or half widths explicitly labeled that way are doubled. Values marked **From block** were missing or unrecognized. Scanned pages, drawings and arbitrary production documents require manual interpretation. Raw files stay on your device.
+3. **Photo** estimates an outline on a contrasting flat lay. Align the blue endpoints to the edges and supply a known length. Check the inferred widths and waist color. Perspective, styling and obscured edges change these estimates. Edit sleeves, closures and other construction details by hand.
+4. Drag the pattern dots or enter finished measurements in centimeters. Dress length includes a 38 cm bodice. **Right side drop** adds length on the wearer’s right. Short local commands include `hem +10 cm`, `shorten sleeves by 5 cm`, `waist 82 cm` and `puff sleeves`. **Undo**, **Redo** and **Revision history** cover the latest 24 pattern edits in this session.
+5. **Map pieces** uses matching colors on the sheet and model. **Compare** pins the current look and overlays its previous shape on the draft. **Stretch map** highlights estimated extension at 1%, 5% and 10% from modeled mesh edge changes or body circumference exceeding the spec. Pull the cloth or change the pose to investigate. The result depends on the generated mesh and pose. It does not measure strain in a real fabric, pressure or comfort.
+6. Export a **Spec CSV** and **Pattern SVG** with full-size design outlines. These are concept blocks. They require seam balancing, allowances, pleat intake, grading and physical sampling before cutting. The 3D preview uses the same parameters as the drawing and approximates the silhouette. It does not sew the outlines in a cloth solver.
+7. **Present** lets clients switch between the draft, the model and both together. Browse looks or models with thumbnails or arrow keys. Select **01** to go back to the starting design or character. Cycle the background between villa, dusk and black. Choose **Share** inside the presentation to send an interactive copy of the current look. The villa is an original rendered backdrop. The orbit controls turn the model in front of it.
+
+**Avatar** includes hair and jaw adjustments, five expression presets, individual eyelid controls and optional camera tracking. Tracking runs locally and stops on leaving the tab or hiding the page. **Keep expression** copies just the five controls into the look. No video is stored. The face uses a deformed portrait mesh with limited expression range. For a drawing reference use **Pose → Line art** or **Notan**.
 
 ## Try a fitting
 
 1. **Avatar** offers four starting characters and editable dimensions. Fit an adult headshot you have permission to use. Browser-based MediaPipe detects 468 points to build a textured face, with a preset hairstyle and an adjustable skin tone. Use **Head GLB** to download the result. Face data uses MediaPipe's expression scores.
 2. **Style** offers seven garment cuts and six material presets. **Import** accepts a square fabric print or a two-panel trapezoidal skirt DXF in millimeters. A print wraps around the chosen cut. It cannot infer a pattern from an outfit photo. The sample DXF works directly in the browser.
-3. **Pose** offers 528 combinations. Drag the background to orbit or pull the fabric. **Atlas → Try on in 3D**, **Poses → Try on avatar**, **Hands → Apply grip to stylist** and **Drape → Try on avatar** transfer selections to the fitting room. Drape transfers preset and slider settings. The finger tool transfers average curl. **In Viewer** opens a static GLB of the dressed avatar.
+3. **Pose** offers 528 combinations. Drag the background to orbit or pull the fabric. **Atlas → Try on in 3D**, **Poses → Try on avatar**, **Hands → Apply grip to stylist** and **Drape → Try on avatar** transfer selections to the fitting room. Drape transfers preset and slider settings. The finger tool transfers five individual curl values. **In Viewer** opens a static GLB of the dressed avatar.
 4. **Save to wardrobe** stores a character, garment or complete look. **Share look** creates a separate interactive snapshot for anyone with its link. The snapshot includes the current outfit and avatar, including any portrait, print and measurements. Recipients can edit a copy without changing your original. Revoke access from Wardrobe. Revocation cannot retrieve previous downloads or copies.
 
 The studio runs without installation or sign-in in a WebGL 2 browser. Handcraft, Mesh2Hair and the six NeDO studies open inside the studio. Mesh2Hair and NeDO require WebGPU. NeDO's pressure study uses its own demonstration dress and body. The integrated stylist uses parameterized surfaces, a spring response to wind, and local fabric pulling. The fit estimate compares target waist circumference to body waist. This is a visual aid. It cannot certify pressure, comfort, size or manufacturing tolerances. Some joint positions can intersect fabric.
@@ -29,7 +43,7 @@ The database is configured separately from Pages. Its public web app identifiers
 
 ## Run the studio locally
 
-Use Node.js 22.12 or newer and a desktop browser with WebGL 2. The base studio works without the optional tools.
+Use Node.js 22.13 or newer and a desktop browser with WebGL 2. The base studio works without the optional tools.
 
 ```sh
 git clone https://github.com/wilsonwu-ai/afterform.git
@@ -123,6 +137,7 @@ npm run dev
 npm test
 npm run test:browser
 npm run test:stylist
+npm run test:atelier
 npm run preview:render
 ```
 
@@ -130,11 +145,13 @@ The development server runs on port 5184. Browser checks and video rendering use
 
 ### Public deployment
 
-Pushes to main run [the Pages workflow](.github/workflows/pages.yml). The build tests the studio, compiles Handcraft and two embedded WebGPU tools at pinned revisions and publishes only `dist/pages`. The website includes the corresponding Mesh2Hair source archive and third-party notices. For a local production build, run `npm ci` and `npm run pages` with Node.js 22.12+ and Bun. To exercise the published site, run `STUDIO_URL=https://wilsonwu-ai.github.io/afterform/ node tests/browser.mjs` and `STUDIO_URL=https://wilsonwu-ai.github.io/afterform/ node tests/stylist.mjs`. The optional `CLOUD_CHECK=1` test creates and revokes a sample client copy.
+Pushes to main run [the Pages workflow](.github/workflows/pages.yml). The build tests the studio, compiles Handcraft and two embedded WebGPU tools at pinned revisions and publishes only `dist/pages`. The website includes the corresponding Mesh2Hair source archive and third-party notices. For a local production build, run `npm ci` and `npm run pages` with Node.js 22.13+ and Bun. To exercise the published site, run `STUDIO_URL=https://wilsonwu-ai.github.io/afterform/ node tests/browser.mjs` and `STUDIO_URL=https://wilsonwu-ai.github.io/afterform/ node tests/stylist.mjs`. The optional `CLOUD_CHECK=1` test creates and revokes a sample client copy.
 
 ## Sources and privacy
 
 The design references are the [character toolkit](https://x.com/stellargent_lab/status/2135507530386395453), [AC9](https://x.com/dextune/status/2135488048976761101), [first HandRef clip](https://x.com/toonup2/status/2135367898424324578), [pose gallery](https://x.com/wfg8888/status/2135381342804451386), [GNM](https://x.com/berryxia/status/2134902024001249701), [splat viewer](https://x.com/lgwny0120/status/2135308266909634886), [second HandRef clip](https://x.com/hiwise_aigc/status/2135370635190878547), [NeDO](https://x.com/scottstts/status/2135534547907314126), [Pose & Character Atlas](https://x.com/kkkm2238/status/2135746057544061218), [anotherhandref](https://x.com/yqqHaley/status/2135846893980917894) and [single-photo splats](https://x.com/justianbuilds/status/2135929586685018545). [HandRef](https://handref.top/) and [WaveSpeed](https://wavespeed.ai/free-tools/ai-pose-gallery) informed the drawing tools. The source clips and third-party gallery assets are excluded.
+
+The next ten references are linked directly from [the in-app source list](src/tools.js). They informed the character workflow, synchronized pattern editing, shirt components, architectural backdrop, skin and hair, strain display, hand posing, expressions, sizing and client presentation. The studio implements those ideas using its own garment blocks and mesh renderer. It does not run GarmentCode, SynthFace or a pretrained splat collection for the dressed model.
 
 The hand geometry was derived from [MPFB's CC0 base mesh, targets and rig weights](https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.md). The viewer uses [Three.js](https://github.com/mrdoob/three.js) and [Spark](https://github.com/sparkjsdev/spark). Each external project and its assets retain their own terms, including [Humanoit model notices](https://github.com/azakhary/humanoit/blob/main/LICENSES.md) and [studio-engine](https://github.com/vibegameengine/studio-engine).
 

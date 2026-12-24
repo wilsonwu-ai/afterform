@@ -1,3 +1,4 @@
+import { checkDraft, round } from './spec.js'
 import { poses } from './figure.js'
 import { views } from './photo.js'
 export const people = [
@@ -33,6 +34,15 @@ export const avatarKeys = [
   'skin',
   'portrait',
   'scan',
+  'hair',
+  'hairColor',
+  'jaw',
+  'shoulders',
+  'smile',
+  'mouth',
+  'brow',
+  'wink',
+  'blink',
 ]
 export const garmentKeys = [
   'garment',
@@ -46,13 +56,34 @@ export const garmentKeys = [
   'sleeve',
   'folds',
   'patternWaist',
+  'draft',
+  'stiffness',
 ]
 export function pick(obj, keys) {
   return Object.fromEntries(keys.map((k) => [k, obj[k]]))
 }
 export function person(i) {
   const [, height, chest, waist, hips, skin] = people[i]
-  return { avatar: i, face: i, height, chest, waist, hips, skin, portrait: null, scan: null }
+  return {
+    avatar: i,
+    face: i,
+    height,
+    chest,
+    waist,
+    hips,
+    skin,
+    portrait: null,
+    scan: null,
+    hair: i,
+    hairColor: ['#251a18', '#201817', '#844121', '#a29a91'][i],
+    jaw: 100,
+    shoulders: 100,
+    smile: 0,
+    mouth: 0,
+    brow: 0,
+    wink: 0,
+    blink: 0,
+  }
 }
 export function design(i) {
   const [, color, fabric, ease] = designs[i]
@@ -68,13 +99,37 @@ export function design(i) {
     sleeve: i === 6 ? 43 : 100,
     folds: 62,
     patternWaist: 0,
+    draft: null,
+    stiffness: 35,
   }
 }
 export function fresh() {
-  return { ...person(0), ...design(2), pose: 0, wind: 20, angle: 0, light: 0, grip: 14 }
+  return {
+    ...person(0),
+    ...design(2),
+    pose: 0,
+    wind: 20,
+    angle: 0,
+    light: 0,
+    grip: 24,
+    room: 1,
+    study: 0,
+    fingers: null,
+  }
 }
 export const ranges = {
+  stiffness: [0, 100],
+  study: [0, 2],
+  smile: [-100, 100],
+  mouth: [0, 100],
+  brow: [-100, 100],
+  wink: [0, 100],
+  blink: [0, 100],
   avatar: [0, 3],
+  hair: [0, 3],
+  room: [0, 2],
+  jaw: [88, 112],
+  shoulders: [88, 112],
   face: [0, 3],
   height: [145, 205],
   chest: [70, 145],
@@ -105,7 +160,16 @@ export function validate(input) {
       look[key] = input[key]
     }
   }
-  for (const key of ['skin', 'color'])
+  if (
+    Array.isArray(input.fingers) &&
+    input.fingers.length === 5 &&
+    input.fingers.every((n) => Number.isInteger(n) && n >= 0 && n <= 100)
+  )
+    look.fingers = [...input.fingers]
+  if (input.draft != null) look.draft = checkDraft(look.garment, input.draft)
+  if (input.hair == null) look.hair = look.face
+  look.hairColor = person(look.hair).hairColor
+  for (const key of ['skin', 'color', 'hairColor'])
     if (typeof input[key] === 'string' && /^#[a-f0-9]{6}$/i.test(input[key])) look[key] = input[key]
   for (const key of ['print', 'portrait'])
     if (input[key]) {
@@ -188,10 +252,14 @@ export function fromPattern(data) {
 }
 export const skirt = (g) => [2, 4].includes(g)
 export function fitNotes(s) {
-  const room = s.patternWaist ? s.patternWaist - s.waist : s.ease
+  const room = s.draft
+    ? round(s.draft.waist - s.waist)
+    : s.patternWaist
+      ? s.patternWaist - s.waist
+      : s.ease
   return {
     room,
-    waist: s.waist + room,
+    waist: round(s.waist + room),
     description:
       room < 0
         ? 'Pattern smaller than waist'

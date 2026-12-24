@@ -138,7 +138,10 @@ $('#edit-hand').onclick = () => {
   $('#open').onclick = () => setGrip(0)
   $('#wear-hand').onclick = () =>
     (location.hash =
-      'stylist?panel=pose&grip=' + Math.round(edit.curls.reduce((a, b) => a + b, 0) * 20))
+      'stylist?panel=pose&grip=' +
+      Math.round(edit.curls.reduce((a, b) => a + b, 0) * 20) +
+      '&fingers=' +
+      edit.curls.map((n) => Math.round(n * 100)).join(','))
 }
 setPlay(playing)
 play.onclick = () => setPlay(!playing)

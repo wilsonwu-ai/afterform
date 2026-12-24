@@ -1,3 +1,5 @@
+import { inspectGrid, colors } from './inspect.js'
+import { expressionRig } from './expression.js'
 import * as T from 'three'
 import Delaunator from 'delaunator'
 import { handFactory } from './hands.js'
@@ -120,7 +122,7 @@ function makeHead(root, s, assets, image, skin) {
     const u = (x - cx) / span
     const y0 = ((cy - y + u * (right[1] - left[1])) * w) / span
     xyz.push(
-      u * w,
+      u * w * (1 + (s.jaw / 100 - 1) * T.MathUtils.smoothstep(-y0, 0.018, 0.093)),
       y0,
       0.005 + ((0.5 * (left[2] + right[2]) + u * (right[2] - left[2]) - z) * w) / span,
     )
@@ -130,10 +132,18 @@ function makeHead(root, s, assets, image, skin) {
   geom.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   geom.setIndex(new T.BufferAttribute(Delaunator.from(points).triangles, 1))
   geom.computeVertexNormals()
+  head.express = expressionRig(geom)
+  head.express(s)
+  const faceTexture = texture(image || assets.atlas)
   const mask = mesh(
     head,
     geom,
-    new T.MeshBasicMaterial({ map: texture(image || assets.atlas), side: T.DoubleSide }),
+    material('#ece7e5', {
+      map: faceTexture,
+      emissiveMap: faceTexture,
+      emissive: 0x777777,
+      roughness: 0.86,
+    }),
   )
   mask.name = 'Face'
   // Taper the head toward the chin. The oval edge extends to the nape.
@@ -150,63 +160,93 @@ function makeHead(root, s, assets, image, skin) {
       mix(xyz[k + 2] - 0.001, -0.09, sin((t * PI) / 2)),
     )
   })
-  const hair = material(['#231a19', '#211817', '#8b4524', '#a29990'][s.face], { roughness: 0.53 })
-  const accent = material(['#3b2926', '#3c251e', '#b96531', '#cec4b9'][s.face])
+  const hair = material(s.hairColor, { roughness: 0.58 })
+  const accent = material(new T.Color(s.hairColor).multiplyScalar(1.52), { roughness: 0.63 })
   const metal = material('#e2b572', { metalness: 0.55, roughness: 0.28 })
   for (const sign of [-1, 1]) {
     oval(head, skin, sign * w * 0.498, -0.012, -0.001, 0.012, 0.027, 0.013)
     if (s.face % 2 === 0) oval(head, metal, sign * w * 0.522, -0.04, 0.006, 0.005, 0.009, 0.005)
   }
-  const bob = s.face === 0,
-    wave = s.face === 2
+  const bob = s.hair === 0,
+    wave = s.hair === 2
   const hairLine = (a, t) => {
     const front = Math.max(0, cos(a))
     const open = T.MathUtils.smoothstep(front, 0.45, 0.79)
     const end = bob
-      ? mix(2.9, 1.28, open)
+      ? mix(2.9, 1.21 + 0.045 * sin(a * 9) + 0.03 * sin(a * 19), open)
       : wave
-        ? mix(3.4, 0.95 + abs(a) * 0.46, open)
-        : mix(1.92, 0.95, open)
+        ? mix(3.53, 1.035 + abs(a + 0.13) * 0.32 + 0.024 * sin(16 * a), open)
+        : mix(2.08, 1.01 + 0.054 * cos(7 * a), open)
     const alpha = t * end
     const fringe = max(0, alpha - 1.7)
     const rad =
-      sin(min(alpha, 1.73)) * (1 + 0.021 * cos(a * 57 + sin(alpha * 4)) + 0.012 * sin(a * 25)) +
+      sin(min(alpha, 1.73)) *
+        (1 + 0.007 * cos(a * 49 + sin(alpha * 4)) + 0.013 * sin(a * 17 + alpha * 2)) +
       (wave
         ? 0.22 * fringe + 0.08 * sin(alpha * 10 + a * 4) * fringe
         : bob
           ? 0.09 * fringe
           : -0.27 * fringe)
-    const y = 0.13 * cos(min(alpha, 1.7)) - 0.109 * fringe + 0.002 * sin(a * 9)
+    const y = 0.13 * cos(min(alpha, 1.7)) - 0.109 * fringe + 0.001 * sin(a * 9)
     return v(
       (w * 0.5 + (wave || bob ? 0.017 : 0.007)) * rad * sin(a),
       y,
-      -0.01 + 0.118 * rad * cos(a) - fringe * (wave ? 0.033 : 0.006),
+      -0.01 + 0.097 * rad * cos(a) - fringe * (wave ? 0.033 : 0.006),
     )
   }
+  // Fine, repeatable root-to-tip variation in the same UV space as the swept locks.
+  const fibers = new Uint8Array(1024 * 128 * 4)
+  for (let j = 0; j < 128; j++)
+    for (let i = 0; i < 1024; i++) {
+      const a = i + 3 * sin(j * 0.056 + i * 0.037) + 1.8 * cos(j * 0.12 + i * 0.024)
+      const n = clamp(
+        (215 + 19 * sin(a * 0.39) + 16 * cos(a * 1.73) + 24 * sin(a * 2.87) + 11 * cos(a * 5.53)) *
+          (1.1 - j * 0.0017),
+        90,
+        255,
+      )
+      fibers.set([n, n, n, 255], (i + j * 1024) * 4)
+    }
+  hair.map = new T.DataTexture(fibers, 1024, 128)
+  hair.map.magFilter = T.LinearFilter
+  hair.map.minFilter = T.LinearMipMapLinearFilter
+  hair.map.generateMipmaps = true
+  hair.map.needsUpdate = true
   surface(head, hair, 160, 50, hairLine)
   for (let i = 0; i < 68; i++) {
     const a = (i * tau) / 68 - PI
-    if (s.face === 1) {
+    if (s.hair === 1) {
       for (let j = 1; j < 8; j++) {
         const p = hairLine(a + 0.02 * sin(j * 15), j / 8)
         oval(head, hair, ...p, 0.012, 0.013 + 0.004 * sin(i * 2 + j), 0.012)
       }
     } else {
       const points = Array.from({ length: 23 }, (_, n) =>
-        hairLine(a + 0.07 * sin(a * 2) * sin(n / 7), (n + 1) / 23),
+        hairLine(
+          a + 0.083 * sin(a * 2) * sin(n / 7) + 0.02 * cos(a * 8 + n * 0.32),
+          ((n + 1) * (1 + 0.038 * sin(i * 19))) / 23,
+        ),
       )
-      pipe(head, i % 4 === 1 ? accent : hair, points, i % 4 === 1 ? 0.00052 : 0.0013)
+      pipe(head, i % 4 === 1 ? accent : hair, points, i % 4 === 1 ? 0.00036 : 0.00064)
     }
   }
   // A fitted neck supports the jaw, including through profile and rear views.
-  surface(root, skin, 48, 12, (a, t) =>
-    v(sin(a) * (0.048 + 0.015 * t ** 3), 0.5 - 0.16 * t, cos(a) * (0.052 + 0.012 * t ** 3) - 0.006),
+  const neckMesh = surface(root, skin.clone(), 48, 12, (a, t) =>
+    v(sin(a) * (0.043 + 0.015 * t ** 3), 0.5 - 0.16 * t, cos(a) * (0.052 + 0.012 * t ** 3) - 0.006),
   )
+  const shade = []
+  for (let j = 0; j <= 12; j++)
+    for (let i = 0; i <= 48; i++) {
+      const factor = 0.35 + 0.52 * T.MathUtils.smoothstep(j, 1, 10)
+      shade.push(factor, factor * 0.94, factor * 0.91)
+    }
+  neckMesh.material.vertexColors = true
+  neckMesh.geometry.setAttribute('color', new T.Float32BufferAttribute(shade, 3))
   return head
 }
 
 const X = v(1, 0, 0)
-function sleeve(root, chain, mat, skin, fit, cuff, puff, isLeg, hand, side, folds) {
+function sleeve(root, chain, mat, skin, fit, cuff, puff, isLeg, hand, side, folds, draft, inspect) {
   const [a, b, c] = chain
   const path = new T.CatmullRomCurve3([a, a.clone().lerp(b, 0.66), b, b.clone().lerp(c, 0.28), c])
   const n = 48,
@@ -250,17 +290,46 @@ function sleeve(root, chain, mat, skin, fit, cuff, puff, isLeg, hand, side, fold
     const cut = (u, t, j) => {
       const elbow = Math.exp(-((t * cuff - 0.55) ** 2) * 80)
       let r = isLeg ? mix(base, 0.081, t) : mix(base, 0.048, t)
-      if (isLeg) r += 0.005 * sin(7 * u + 3 * t)
+      if (isLeg) r += 0.002 * sin(7 * u + 3 * t)
+      if (draft) {
+        const edge = draft.cuff / (200 * PI * fit)
+        r = mix(base, edge, t)
+        if (draft.shape === 1)
+          r += 0.036 * Math.exp(-((t - 0.21) ** 2) * 26) * (1 + 0.14 * sin(12 * u + 4 * t))
+        if (draft.shape === 2)
+          r += 0.049 * sin(t ** 2 * PI) ** 0.59 * (1 + 0.18 * sin(14 * u + 2 * t))
+        if (draft.shape === 3) r += 0.027 * t ** 3
+      }
       if (puff) r += 0.023 * (0.4 + abs(sin(t * PI * 6)) ** 0.45)
       r += (0.001 + elbow * 0.005 + 0.005 * t ** 6) * folds * sin(t * 62 + 2.7 * cos(u * 2 + 4 * t))
-      if (!isLeg) r *= 1 - 0.19 * T.MathUtils.smoothstep(t, 0.91, 0.95)
-      return frame(j, u, r * fit, isLeg ? 1.06 : 1)
+      if (!isLeg && !draft) r *= 1 - 0.19 * T.MathUtils.smoothstep(t, 0.91, 0.95)
+      if (isLeg) r *= mix(0.74, 1, T.MathUtils.smoothstep(t, 0.04, 0.22))
+      if (!isLeg) r *= 0.74 + 0.26 * T.MathUtils.smoothstep(t, 0, 0.075)
+      return frame(j, u, r * fit, isLeg ? 1.04 : 1)
     }
-    surface(root, mat, 42, end, cut)
+    const arm = surface(root, mat, 42, end, cut)
+    if (inspect) inspect(arm, 42, 'sleeve')
+    if (draft?.shape === 2) {
+      const cuffBand = surface(root, mat, 42, 4, (u, t, j) =>
+        frame(Math.max(0, end - 4 + j), u, draft.cuff / (200 * PI) + 0.006),
+      )
+      if (inspect) inspect(cuffBand, 42, 'cuff')
+    }
     ring(root, mat, (u) => cut(u, 1, end), 0.003)
     if (!isLeg) {
       const radius = (base + (puff ? 0.019 : 0)) * fit
-      oval(root, mat, a.x, a.y - 0.012, a.z, radius, radius * 0.7, radius * 1.04)
+      oval(
+        root,
+        arm.material.vertexColors
+          ? material(new T.Color().fromBufferAttribute(arm.geometry.attributes.color, 0))
+          : mat,
+        a.x,
+        a.y - 0.017,
+        a.z,
+        radius * 0.99,
+        radius * 0.89,
+        radius * 1.01,
+      )
     }
   }
   const dir = c.clone().sub(b).normalize()
@@ -278,8 +347,8 @@ function sleeve(root, chain, mat, skin, fit, cuff, puff, isLeg, hand, side, fold
     root.add(boot)
     boot.rotation.y = side * 0.07
     boot.rotation.x = clamp(-dir.z * 0.76, -1.1, 1.1)
-    oval(boot, shoe, 0, -0.035, 0.049, 0.053, 0.046, 0.119)
-    oval(boot, sole, 0, -0.069, 0.051, 0.054, 0.014, 0.123)
+    oval(boot, shoe, 0, -0.035, 0.049, 0.048, 0.041, 0.125)
+    oval(boot, sole, 0, -0.069, 0.051, 0.049, 0.014, 0.127)
     oval(boot, shoe, 0, 0.008, -0.001, 0.052, 0.076, 0.061)
     ring(boot, shoe, (u) => v(0.051 * sin(u), 0.055, 0.061 * cos(u)), 0.004)
   }
@@ -287,20 +356,22 @@ function sleeve(root, chain, mat, skin, fit, cuff, puff, isLeg, hand, side, fold
 
 // Build all garment sections in metres in a waist-relative coordinate frame.
 // Fitted surfaces replace covered body parts so there is no unclothed render.
-export async function dress(s, assets) {
+export async function dress(s, assets, strain = false, pieces = false) {
   const [portrait, print] = await Promise.all([
     s.portrait && loadImg(s.portrait),
     s.print && loadImg(s.print),
   ])
   const root = new T.Group()
+  const d = s.draft
   const g = s.garment,
     pleat = skirt(g),
     coat = g === 3,
     suit = g === 1,
     puff = g === 5
-  const [, , flow, roughness] = textiles[s.fabric]
+  const [, , softness, roughness] = textiles[s.fabric]
+  const flow = softness * (1.28 - 0.008 * s.stiffness)
   const skin = material(s.skin)
-  const cloth = material(print ? '#ffffff' : s.color, { roughness })
+  const cloth = material(print ? '#ffffff' : s.color, { roughness: Math.max(0.66, roughness) })
   if (print) {
     cloth.map = texture(print)
     cloth.map.wrapS = cloth.map.wrapT = T.RepeatWrapping
@@ -316,10 +387,35 @@ export async function dress(s, assets) {
   const k = s.height / 176
   const pose = poses[s.pose],
     body = rig(pose)
-  const chest = (s.chest + 2 + s.ease) / 545,
-    waist = fitNotes(s).waist / 550,
-    hips = (s.hips + s.ease) / 550
-  const shoulder = clamp(chest * 0.84 + 0.03, 0.164, 0.25)
+  const chest = (d?.chest ? max(s.chest, d.chest) : s.chest + 2 + s.ease) / 545,
+    waist = max(s.waist, fitNotes(s).waist) / 550,
+    hips = (d?.hips ? max(s.hips, d.hips) : s.hips + s.ease) / 550
+  const inspected = new Map()
+  const inspect =
+    strain || pieces
+      ? (m, cols, part, reference) => {
+          const shortage = (y) => {
+            if (!d || part === 'sleeve' || part === 'cuff') return 0
+            const zone = (body, target, center, width) =>
+              target ? Math.max(0, body / target - 1) * Math.exp(-(((y - center) / width) ** 2)) : 0
+            return max(
+              zone(s.waist, d.waist, 0, 0.077),
+              zone(s.chest, d.chest, 0.21, 0.094),
+              zone(s.hips, d.hips, -0.18, 0.086),
+            )
+          }
+          const refresh = inspectGrid(
+            m,
+            cols,
+            reference || m.geometry.attributes.position.array.slice(),
+            shortage,
+            pieces,
+            part,
+          )
+          if (refresh) inspected.set(m, refresh)
+        }
+      : null
+  const shoulder = clamp((((s.chest / 545) * 0.84 + 0.032) * s.shoulders) / 100, 0.142, 0.25)
   const arms = body.arms,
     legs = body.legs
   const adjust = (chains, w, y, lengths) => {
@@ -332,7 +428,7 @@ export async function dress(s, assets) {
       }
       ab.setLength(lengths[0] * k)
       bc.setLength(lengths[1] * k)
-      a.set(i ? -w : w, y, 0)
+      a.set(i ? -w : w, chains === arms ? y - 0.013 : y, 0)
       b.copy(a).add(ab)
       c.copy(b).add(bc)
     })
@@ -341,13 +437,13 @@ export async function dress(s, assets) {
   adjust(legs, min(0.127, hips * 0.505), -0.17, [0.428, 0.414])
   // Keep the neck and head rigid as stature changes.
   head.position.y += (k - 1) * 0.13
-  const furrow = s.folds / 62
-  const hem = pleat ? 0.04 : s.length / 100
+  const furrow = (s.folds / 62) * (1.28 - 0.008 * s.stiffness)
+  const hem = pleat ? (d?.chest ? 0.008 : 0.04) : (d ? d.length - 38 : s.length) / 100
   const torso = (a, t) => {
     const y = mix(0.382, -hem, t)
     const u = sin(a),
       q = cos(a)
-    const radius = profile(
+    let radius = profile(
       [
         [-0.97, hips + 0.095],
         [-0.32, hips + 0.045],
@@ -365,6 +461,12 @@ export async function dress(s, assets) {
       ],
       y,
     )
+    if (d && g === 6 && y < 0) {
+      radius = max(
+        mix(waist, d.hem / 550, -y / hem),
+        mix(waist, max(s.hips / 550 + 0.033, 0.204), T.MathUtils.smoothstep(-y, 0, 0.165)),
+      )
+    }
     const ripple =
       (0.0052 * flow * sin(13 * a + 6 * y) +
         0.0035 * sin(7 * a - 4 * y) +
@@ -387,27 +489,35 @@ export async function dress(s, assets) {
       0.015 * max(0, q) * Math.exp(-((y - 0.204) ** 2) * 95)
     return v(u * r, y + 0.005 * t * sin(a * 3), z * q)
   }
-  surface(root, shirt, 104, 80, torso)
+  const bodice = surface(root, shirt, 104, 80, torso)
+  if (g !== 4) inspect?.(bodice, 104, 'body')
   ring(root, shirt, (a) => torso(a, 1), 0.0035)
-  const collarHeight = puff || g === 0 ? 0.06 : 0.025
-  surface(root, shirt, 64, 10, (a, t) =>
+  const collarHeight =
+    d?.neck != null ? [0.012, 0.05, 0.033][d.neck] : puff || g === 0 ? 0.06 : 0.025
+  surface(root, pieces && g !== 4 ? material(colors.neck) : shirt, 64, 10, (a, t) =>
     v(
-      (0.066 + 0.01 * t) * sin(a),
-      0.379 + collarHeight * (1 - t) - 0.014 * max(0, cos(a)),
-      (0.069 + 0.015 * t) * cos(a),
+      (0.056 + 0.022 * t) * sin(a),
+      0.38 + collarHeight * (1 - t) - 0.006 * max(0, cos(a)),
+      (0.059 + 0.022 * t) * cos(a),
     ),
   )
-  if (suit || coat || g === 4) {
+  if (suit || coat || g === 4 || d?.neck === 2) {
     const lapel = (side, u, t) => {
       const a = side * (mix(0.04, 0.83, u) * (1 - t) + t * (0.04 + u * 0.064))
-      const pos = torso(a, (0.019 + t * (g === 4 ? 0.132 : 0.28)) / (0.382 + hem))
+      const pos = torso(a, (0.019 + t * (g === 4 || d?.neck === 2 ? 0.114 : 0.28)) / (0.382 + hem))
       pos.z += 0.009 + 0.014 * sin(PI * u)
       return pos
     }
     for (const side of [-1, 1])
-      surface(root, g === 4 ? ivory : trim, 18, 32, (a, t) => lapel(side, a / tau + 0.5, t))
+      surface(
+        root,
+        pieces && g !== 4 ? material(colors.neck) : g === 4 ? ivory : trim,
+        18,
+        32,
+        (a, t) => lapel(side, a / tau + 0.5, t),
+      )
   }
-  if (g !== 6 && g !== 2) {
+  if ((g !== 6 && g !== 2) || d?.front) {
     const edge = Array.from({ length: 60 }, (_, i) => torso(0, i / 59).add(v(0, 0, 0.003)))
     pipe(root, puff || g === 0 ? leather : shirt, edge, 0.0045)
     for (let j = 0; j < 7; j++) {
@@ -419,10 +529,24 @@ export async function dress(s, assets) {
       oval(root, g === 4 ? ivory : gold, pos.x, pos.y, pos.z + 0.007, 0.007, 0.007, 0.004)
     }
   }
-  const hand = assets.hand(s.grip / 100)
+  const hand = assets.hand(s.grip / 100, s.fingers)
   const armFit = clamp(s.chest / 93, 0.88, 1.15) * (0.96 + s.ease * 0.009)
   arms.forEach((chain, i) =>
-    sleeve(root, chain, shirt, skin, armFit, s.sleeve / 100, puff, false, hand, i ? -1 : 1, furrow),
+    sleeve(
+      root,
+      chain,
+      shirt,
+      skin,
+      armFit,
+      d?.sleeve ? min(1, d.sleeve / (56.6 * k)) : s.sleeve / 100,
+      puff,
+      false,
+      hand,
+      i ? -1 : 1,
+      furrow,
+      d?.sleeve ? d : null,
+      g === 4 ? null : inspect,
+    ),
   )
   const lowerFit = clamp(s.hips / 98, 0.86, 1.26)
   legs.forEach((chain, i) =>
@@ -451,9 +575,14 @@ export async function dress(s, assets) {
         ],
         t,
       )
-      return v(r * sin(a), -0.247 * t, 0.69 * r * cos(a))
+      return v(r * sin(a) * 0.91, -0.247 * t, 0.62 * r * cos(a))
     })
-  if (pleat || coat) {
+  if (pleat && d) {
+    const band = pieces ? material(colors.belt) : trim
+    surface(root, band, 80, 8, (a, t) =>
+      v((waist + 0.014) * sin(a), 0.016 - 0.032 * t, (waist * 0.76 + 0.014) * cos(a)),
+    )
+  } else if (pleat || coat) {
     const beltRadius = max(waist, s.waist / 550) + 0.023
     surface(root, leather, 80, 6, (a, t) =>
       v(beltRadius * sin(a), 0.024 - 0.059 * t, (beltRadius * 0.75 + 0.004) * cos(a)),
@@ -468,9 +597,10 @@ export async function dress(s, assets) {
   }
   const moving = []
   if (pleat) {
-    const length = s.length / 100
+    const length = (d ? d.length - (g === 2 ? 38 : 0) : s.length) / 100
     const rows = 58,
       cols = 152
+    const neutral = strain ? new Float32Array((rows + 1) * (cols + 1) * 3) : null
     const centers = Array.from({ length: rows + 1 }, (_, j) =>
       legs.map(([a, b, c]) => {
         const depth = max(0, ((j / rows) * length - 0.17) / k)
@@ -483,16 +613,29 @@ export async function dress(s, assets) {
       const side = sin(a),
         front = cos(a)
       const fold =
-        furrow * (0.003 + 0.014 * t) * Math.asin(0.979 * sin(a * (g === 4 ? 19 : 29) + 0.43 * t))
-      const r =
-        mix(max(waist, s.waist / 550), hips + 0.022, T.MathUtils.smoothstep(t * length, 0, 0.18)) +
-        fold +
-        t * t * s.flare * 0.00152
+        furrow *
+        (d?.fall === 0 ? 0.12 : 1) *
+        (0.003 + 0.014 * t) *
+        Math.asin(0.979 * sin(a * (g === 4 ? 19 : 29) + 0.43 * t))
+      const r = d
+        ? mix(
+            mix(waist, hips + 0.007, T.MathUtils.smoothstep(t * length, 0, 0.18)),
+            d.hem / 556,
+            Math.max(0, (t * length - 0.18) / (length - 0.18)) ** 1.24,
+          ) + fold
+        : mix(
+            max(waist, s.waist / 550),
+            hips + 0.022,
+            T.MathUtils.smoothstep(t * length, 0, 0.18),
+          ) +
+          fold +
+          t * t * s.flare * 0.00152
       const p = v(
         r * side,
-        -length * t - 0.005 * sin(a * 5) * t * t,
+        -length * t - ((d?.drop || 0) / 200) * (1 + side) * t * t - 0.005 * sin(a * 5) * t * t,
         (r * 0.76 + fold * 0.3) * front,
       )
+      if (neutral) p.toArray(neutral, (j * (cols + 1) + Math.round((a / tau + 0.5) * cols)) * 3)
       for (let i = 0; i < 2; i++) {
         const leg = centers[j][i]
         const bias = (i ? -1 : 1) * side
@@ -505,13 +648,13 @@ export async function dress(s, assets) {
       }
       return p
     }
-    moving.push(surface(root, cloth, cols, rows, shape))
+    const lower = surface(root, cloth, cols, rows, shape)
+    inspect?.(lower, cols, 'skirt', neutral)
+    moving.push(lower)
+    if (g === 2) moving.push(bodice)
   } else {
     // Let the hem of the jacket or tee move under the same wind control.
-    const torsoMesh = root.children.find(
-      (m) => m.material === shirt && m.geometry?.attributes.position.count === 105 * 81,
-    )
-    if (torsoMesh) moving.push(torsoMesh)
+    moving.push(bodice)
   }
   // Spring-mass hem motion and localized pull. The rest silhouette comes from the posed legs.
   const fabrics = moving.map((m) => ({ m, rest: m.geometry.attributes.position.array.slice() }))
@@ -535,7 +678,10 @@ export async function dress(s, assets) {
           y = rest[j + 1],
           z = rest[j + 2]
         const influence = (1 - uv.getY(i)) ** (pleat ? 2 : 4)
-        const w = offset * influence * (1 + 0.22 * sin(t * 3 - x * 21 - z * 12))
+        const w =
+          (m === bodice && pleat ? 0 : offset) *
+          influence *
+          (1 + 0.22 * sin(t * 3 - x * 21 - z * 12))
         let weight = 0
         if (drag)
           weight =
@@ -549,6 +695,7 @@ export async function dress(s, assets) {
         )
       }
       position.needsUpdate = true
+      inspected.get(m)?.()
       m.geometry.computeVertexNormals()
     }
   }
@@ -557,6 +704,10 @@ export async function dress(s, assets) {
   const box = new T.Box3().setFromObject(root, true)
   root.position.y = -box.min.y
   root.updateMatrixWorld(true)
+  if (inspect && !root.children.some((m) => m.material === cloth)) {
+    cloth.map?.dispose()
+    cloth.dispose()
+  }
   return { root, step, moving, head, box: box.translate(root.position) }
 }
 export function disposeLook(root) {

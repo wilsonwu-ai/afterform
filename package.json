@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.13"
   },
   "scripts": {
     "setup": "node scripts/setup.mjs",
@@ -21,7 +21,8 @@
     "cloth": "blender --factory-startup --python scripts/cloth.py --",
     "cloth:check": "blender -b --factory-startup --python-exit-code 1 --python scripts/cloth.py -- --check",
     "test:browser": "npm run build && node tests/browser.mjs",
-    "test:stylist": "npm run build && node tests/stylist.mjs"
+    "test:stylist": "npm run build && node tests/stylist.mjs",
+    "test:atelier": "npm run build && node tests/atelier.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "5.3.2",
@@ -30,9 +31,13 @@
     "@sparkjsdev/spark": "2.4.0",
     "delaunator": "5.0.1",
     "firebase": "12.12.0",
+    "papaparse": "5.5.3",
+    "pdfjs-dist": "5.7.284",
+    "read-excel-file": "9.3.32",
     "three": "0.187.0"
   },
   "devDependencies": {
+    "fflate": "0.8.4",
     "playwright": "1.66.1",
     "vite": "8.4.5"
   }

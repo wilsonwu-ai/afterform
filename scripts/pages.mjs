@@ -45,6 +45,9 @@ const notices = [
   ].map((pkg) => read('node_modules/' + pkg + '/LICENSE')),
   read('.tools/handcraft/LICENSE'),
   read('.tools/handcraft/NOTICE'),
+  ...['pdfjs-dist', 'papaparse', 'read-excel-file', 'saxen', 'fflate', 'worker-f'].map(
+    (name) => name + '\n' + read('node_modules/' + name + '/LICENSE'),
+  ),
   read('node_modules/delaunator/LICENSE'),
   read('node_modules/robust-predicates/LICENSE'),
   'Firebase, MediaPipe Tasks Vision and MediaPipe face landmarker. Apache License 2.0. https://github.com/google-ai-edge/mediapipe and https://huggingface.co/litert-community/MediaPipe-FaceLandmarker',

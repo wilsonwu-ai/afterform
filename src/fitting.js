@@ -1,3 +1,4 @@
+import { drawingPass } from './inspect.js'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { dress, disposeLook, fittingAssets } from './tailoring.js'
@@ -22,6 +23,8 @@ export function fitting(host) {
   host.prepend(canvas)
   const scene = new T.Scene(),
     cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 40)
+  const paint = drawingPass(renderer, scene, cam)
+  let study = 0
   const controls = new OrbitControls(cam, canvas)
   controls.minZoom = 0.45
   controls.maxZoom = 4.8
@@ -39,10 +42,15 @@ export function fitting(host) {
       vertexShader:
         'varying vec2 v; void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
       fragmentShader:
-        'varying vec2 v; void main(){gl_FragColor=vec4(.16,.12,.08,.4*exp(-dot(v,v)*18.));}',
+        'varying vec2 v; void main(){gl_FragColor=vec4(.115,.072,.034,.54*exp(-dot(v,v)*21.));}',
     }),
   )
   shadow.rotation.x = -Math.PI / 2
+  const room = new Image()
+  room.className = 'villa'
+  room.alt = ''
+  room.src = import.meta.env.BASE_URL + 'villa.webp'
+  canvas.before(room)
   const assets = fittingAssets()
   const current = []
   let revision = 0,
@@ -57,7 +65,7 @@ export function fitting(host) {
     if (!w || !h) return
     renderer.setSize(w, h, false)
     const size = frame.getSize(v())
-    const half = Math.max(1.08, size.y * 0.612, (size.x * 0.619 * h) / w, (size.z * 0.58 * h) / w)
+    const half = Math.max(1.08, size.y * 0.652, (size.x * 0.619 * h) / w, (size.z * 0.58 * h) / w)
     cam.top = half
     cam.bottom = -half
     cam.left = (-half * w) / h
@@ -73,6 +81,7 @@ export function fitting(host) {
     if (detail) {
       const look = current.at(-1)
       center.copy(look.head.getWorldPosition(v()))
+      if (detail === 'garment') center.y -= 0.42
     }
     controls.target.copy(center)
     cam.position
@@ -80,7 +89,7 @@ export function fitting(host) {
       .add(
         v(5 * sinAngle(i), 5 * Math.sin(slopes[i]), 5 * Math.cos(angles[i]) * Math.cos(slopes[i])),
       )
-    cam.zoom = detail ? 3.65 : 1
+    cam.zoom = detail === 'garment' ? 1.68 : detail ? 3.65 : 1
     cam.updateProjectionMatrix()
     controls.update()
     dirty = true
@@ -88,11 +97,13 @@ export function fitting(host) {
   function sinAngle(i) {
     return Math.sin(angles[i]) * Math.cos(slopes[i])
   }
-  async function update(s, other, reset) {
+  async function update(s, other, reset, strain = false, pieces = false) {
     const id = ++revision
     const data = await assets
     if (id !== revision) return
-    const models = await Promise.all((other ? [other, s] : [s]).map((p) => dress(p, data)))
+    const models = await Promise.all(
+      (other ? [other, s] : [s]).map((p) => dress(p, data, strain, pieces)),
+    )
     if (id !== revision) {
       models.forEach((m) => disposeLook(m.root))
       return
@@ -124,6 +135,12 @@ export function fitting(host) {
       frame.union(m.box.translate(v(target - center.x, 0, 0)))
     })
     settings = s
+    study = strain || pieces ? 0 : s.study
+    room.hidden = !s.room
+    key.intensity = [1.75, 2.08, 1.46][s.room]
+    key.color.set([0xfff7ee, 0xfff3dc, 0xffc998][s.room])
+    rim.intensity = s.room === 2 ? 1.98 : 1.18
+    rim.color.set(s.room === 2 ? 0xffbe88 : 0xfff5e5)
     resize()
     if (reset || closed) view(s.angle)
     closed = false
@@ -180,23 +197,39 @@ export function fitting(host) {
     last = ms
     controls.update(dt)
     for (const m of current) m.step(ms / 1000, m === current.at(-1) ? drag : null)
-    renderer.render(scene, cam)
+    paint(study)
     dirty = false
   }
   requestAnimationFrame(loop)
   return {
+    express(s) {
+      current.at(-1)?.head.express(s)
+      dirty = true
+    },
     update,
     view,
     controls,
     resize,
-    png() {
-      renderer.render(scene, cam)
+    async png() {
+      paint(study)
       const snap = document.createElement('canvas')
       snap.width = canvas.width
       snap.height = canvas.height
       const ctx = snap.getContext('2d')
-      ctx.fillStyle = '#e8e5df'
+      ctx.fillStyle = study ? '#faf7ef' : '#e8e5df'
       ctx.fillRect(0, 0, snap.width, snap.height)
+      if (settings.room) {
+        await room.decode()
+        ctx.filter = getComputedStyle(room).filter
+        const w = snap.width,
+          h = snap.height
+        const factor = Math.max(w / room.naturalWidth, h / room.naturalHeight)
+        const rw = room.naturalWidth * factor,
+          rh = room.naturalHeight * factor
+        if (getComputedStyle(room).objectFit === 'fill') ctx.drawImage(room, 0, 0, w, h)
+        else ctx.drawImage(room, (w - rw) * 0.5, (h - rh) * 0.72, rw, rh)
+        ctx.filter = 'none'
+      }
       ctx.drawImage(canvas, 0, 0)
       save(snap.toDataURL(), 'afterform-fitting.png')
     },

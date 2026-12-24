@@ -7,6 +7,7 @@ const entries = [
   ['Mesh2Hair', 'Groom a 3D bust. Requires WebGPU.', url('./hair/', '5192/')],
   ['NeDO Contour', 'Test a sample dress under pressure. Requires WebGPU.', contour],
   ['NeDO gallery', 'Explore six physics simulations. Requires WebGPU.', url('./nedo/', '5193/')],
+  ['Pattern studio', 'Draft a garment or upload a tech pack.', '#stylist?panel=pattern'],
   ['Skirt patterns', 'Import and drape a two-panel DXF.', '#stylist?panel=design'],
 ]
 const references = [
@@ -35,6 +36,66 @@ const references = [
     'Single photo and splat comparison',
     'Viewer',
     '#splats?study=mina',
+  ],
+  [
+    'heynexushq/status/2135801829636157779',
+    'Character and garment workflow',
+    'Stylist',
+    '#stylist',
+  ],
+  [
+    'wory37303852/status/2136093881569775773',
+    'Linked mockup, pattern and specs',
+    'Patterns',
+    '#stylist?panel=pattern',
+  ],
+  [
+    'tamamoclub/status/2136020184922267975',
+    'Shirt construction and sleeve styles',
+    'Shirt',
+    '#stylist?panel=pattern&block=6',
+  ],
+  [
+    'kevinvaghasiya5/status/2135927401540719060',
+    'Villa interior and lighting',
+    'Showroom',
+    '#stylist?room=1',
+  ],
+  [
+    'samsom32450/status/2135958527302914275',
+    'Face shape and hair styling',
+    'Avatar',
+    '#stylist?panel=avatar',
+  ],
+  [
+    'tomosan119/status/2136010228382794202',
+    'Photo drafting and estimated stretch',
+    'Inspect',
+    '#stylist?panel=pattern',
+  ],
+  [
+    'vtuberkaibou/status/2135991396708585926',
+    'HandRef drawing and shading',
+    'Pose',
+    '#stylist?panel=pose',
+  ],
+  [
+    'copyrebeldia/status/2135906807528955927',
+    'Expressions and camera tracking',
+    'Face',
+    '#stylist?panel=avatar&face=1',
+  ],
+  [
+    'myk__0108/status/2136024035075015095',
+    'Body sizing and panel mapping',
+    'Pattern',
+    '#stylist?panel=pattern&block=2',
+  ],
+  [
+    'silasthorne25/status/2136118136806252782',
+    'Interactive look presentation',
+    'Present',
+    '#stylist?present=1&collection=01',
   ],
 ]
 const list = document.querySelector('#tool-list')
