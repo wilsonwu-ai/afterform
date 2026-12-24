@@ -44,7 +44,7 @@ for (const name of wanted.length ? wanted : Object.keys(specs).filter((x) => x !
     run('git', 'submodule', 'update', '--init', '--depth=1')
     // Upstream removed @types/express without refreshing its Bun lock.
     run('bun', 'install')
-    run('bun', 'run', 'build')
+    run('bun', 'run', 'build', '--base', './')
     const html = cwd + '/dist/index.html'
     writeFileSync(
       html,

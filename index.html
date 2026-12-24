@@ -4,6 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Afterform · Figure studies</title>
+    <meta
+      name="description"
+      content="Pose a hand, drape fabric, mix character references and inspect 3D studies in your browser."
+    />
+    <meta property="og:title" content="Afterform · Figure studies" />
+    <meta
+      property="og:description"
+      content="An interactive studio for hand poses, fabric, character references and 3D models."
+    />
+    <meta property="og:image" content="https://wilsonwu-ai.github.io/afterform/materials.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/mark.svg" />
   </head>
   <body>
@@ -11,7 +22,7 @@
       <a href="#hands" class="brand"><img alt="" src="/mark.svg" />Afterform</a>
       <nav aria-label="Studies">
         <a href="#hands">Hands</a><a href="#drape">Drape</a><a href="#poses">Poses</a
-        ><a href="#splats">Viewer</a>
+        ><a href="#atlas">Atlas</a><a href="#splats">Viewer</a>
       </nav>
       <button id="tools" aria-haspopup="dialog">Toolbox <span>↗</span></button>
     </header>
@@ -51,10 +62,11 @@
     </main>
     <main id="drape" hidden></main>
     <main id="poses" hidden></main>
+    <main id="atlas" hidden></main>
     <main id="splats" hidden></main>
     <dialog id="toolbox">
       <div class="pair">
-        <h2>Local tools</h2>
+        <h2>Toolbox</h2>
         <button id="close" aria-label="Close">✕</button>
       </div>
       <div id="tool-list"></div>

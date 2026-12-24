@@ -26,7 +26,7 @@ export function phase(t, still = -1) {
 }
 
 async function geometry() {
-  const res = await fetch('/hand.bin')
+  const res = await fetch(import.meta.env.BASE_URL + 'hand.bin')
   if (!res.ok) throw Error('Missing hand geometry')
   const data = await res.arrayBuffer()
   const [n, count] = new Uint32Array(data, 0, 2)

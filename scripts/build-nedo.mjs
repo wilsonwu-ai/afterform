@@ -28,7 +28,18 @@ const checkpoint = {
 }
 await build({
   configFile: false,
+  base: './',
   root,
-  plugins: [checkpoint],
+  plugins: [
+    checkpoint,
+    {
+      name: 'relative-gallery-links',
+      transformIndexHtml(html) {
+        return html
+          .replaceAll('href="/examples/', 'href="./examples/')
+          .replace('href="/"', 'href="../../"')
+      },
+    },
+  ],
   build: { outDir: 'gallery', rollupOptions: { input: [root + '/index.html', ...examples] } },
 })

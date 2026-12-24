@@ -98,7 +98,9 @@ export function lights(scene) {
   key.position.set(-3, 6, 4)
   const rim = new T.DirectionalLight(0xfff7ef, 1.37)
   rim.position.set(2, 1, -3)
-  scene.add(new T.HemisphereLight(0xf5faff, 0xa99c94, 1.72), key, rim)
+  const fill = new T.HemisphereLight(0xf5faff, 0xa99c94, 1.72)
+  scene.add(fill, key, rim)
+  return { key, rim, fill }
 }
 export function shape(parent, geo, mat, pos, scale) {
   const item = new T.Mesh(geo, mat)

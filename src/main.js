@@ -1,4 +1,5 @@
 import './tools.js'
+import { atlas } from './atlas.js'
 import { drape } from './drape.js'
 import { gallery } from './gallery.js'
 import '@fontsource-variable/manrope'
@@ -27,21 +28,25 @@ const stage = $('#stage'),
   seek = $('#seek'),
   play = $('#play')
 function route() {
-  active = ['hands', 'poses', 'drape', 'splats'].includes(location.hash.slice(1))
-    ? location.hash.slice(1)
-    : 'hands'
+  const name = location.hash.slice(1).split('?')[0]
+  active = ['hands', 'poses', 'drape', 'atlas', 'splats'].includes(name) ? name : 'hands'
   document.querySelectorAll('main').forEach((m) => (m.hidden = m.id !== active))
   document
     .querySelectorAll('nav a')
     .forEach((a) => a.classList.toggle('current', a.hash === '#' + active))
   document.body.classList.toggle('light', active !== 'hands')
+  if (active === 'atlas') atlas()
   if (active === 'poses') gallery()
   if (active === 'drape') drape()
   if (active === 'splats')
-    import('./viewer.js').catch((e) => {
-      console.error(e)
-      document.querySelector('#splats').textContent = e.message
-    })
+    import('./viewer.js')
+      .then(({ openStudy }) => {
+        if (active === 'splats') openStudy()
+      })
+      .catch((e) => {
+        console.error(e)
+        document.querySelector('#splats').textContent = e.message
+      })
   document.body.classList.toggle('clean', active === 'hands' && params.has('clean'))
   dirty = true
 }

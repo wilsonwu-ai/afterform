@@ -64,3 +64,30 @@ test('silhouette depth is zero outside, symmetric and positive inside', () => {
   mask[24] = 0
   assert.equal(depth(mask, 7, 7)[24], 0)
 })
+
+import { matte } from '../src/relief.js'
+import { parseRecipe, promptFor, recipeHash } from '../src/recipe.js'
+
+test('recipe links round-trip and untrusted parameters stay within library bounds', () => {
+  const recipe = [3, 2, 0, 527, 4, 1]
+  assert.deepEqual(parseRecipe(recipeHash(recipe)), recipe)
+  assert.deepEqual(parseRecipe('#atlas?pose=-1&view=1111&character=bad&lang=2', recipe), recipe)
+  for (const { id } of poses) {
+    for (const language of [0, 1])
+      assert.doesNotMatch(promptFor([0, 1, 2, id, 4, language]), /undefined/)
+  }
+})
+test('a background-colored highlight inside a solid garment stays in the silhouette', () => {
+  const px = new Uint8Array(5 * 5 * 4).fill(255)
+  for (const i of [6, 7, 8, 11, 13, 16, 17, 18]) px[i * 4] = 0
+  const mask = matte(px, 5, 5, 31)
+  assert.equal(mask[0], 0)
+  assert.equal(mask[12], 1)
+  assert.equal(
+    mask.reduce((a, b) => a + b),
+    9,
+  )
+  px[3] = 0
+  px[7] = 70
+  assert.deepEqual([...matte(px, 5, 5, 31).slice(0, 3)], [0, 0, 1])
+})

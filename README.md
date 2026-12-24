@@ -1,12 +1,14 @@
 # Afterform
 
-A local Three.js studio for hand animation, clothing folds, pose references and 3D model inspection.
+[**Open Afterform in your browser**](https://wilsonwu-ai.github.io/afterform/) · [Build an Atlas recipe](https://wilsonwu-ai.github.io/afterform/#atlas) · [Try photo to splats](https://wilsonwu-ai.github.io/afterform/#splats?study=mina)
+
+A Three.js studio for hand animation, clothing folds, character references, pose studies and 3D models. Open **Toolbox → Explore all 11 X references** to find each study and its source. The public site runs without a login. Hands, Drape, Poses, Atlas and Viewer use WebGL 2. The separate Mesh2Hair and NeDO demos require WebGPU. Humanoit and Handcraft open their own sites. The native tools below require a local installation.
 
 [![Wire, prism, plaster, chrome and ember transitions on articulated 3D hands](docs/materials.jpg)](docs/hands.mp4)
 
 [Watch the hand study in 1080p at 60 fps](docs/hands.mp4) · [Download the sample skirt DXF](examples/skirt.dxf)
 
-## Open the studio
+## Run the studio locally
 
 Use Node.js 22.12 or newer and a desktop browser with WebGL 2. The base studio works without the optional tools.
 
@@ -23,12 +25,17 @@ Open [Afterform on this computer](http://127.0.0.1:5183/). On macOS, you can als
 | --- | --- |
 | [Hands](http://127.0.0.1:5183/#hands) | Scrub the loop, pause on a material, drag to orbit, or select **Pose hand** to curl and mirror individual fingers. Double-click the stage for a clean view. Save a PNG with the download button. |
 | [Drape](http://127.0.0.1:5183/#drape) | Drag a blue joint, pull the cloth, change wind or skirt length, and switch to line art. Expand **Skirt pattern** to export two panel outlines in millimetres. |
-| [Poses](http://127.0.0.1:5183/#poses) | Search 528 combinations of 24 gestures and 22 stances. Select a study to save the front, three-quarter and side views together, or try its limb directions in Drape. |
-| [Viewer](http://127.0.0.1:5183/#splats) | Orbit a Gaussian splat, fly around it, or import a self-contained GLB, PLY splat, SPZ, SPLAT or KSPLAT. Open a cutout PNG or a portrait on a plain background to create a downloadable silhouette relief. |
+| [Poses](http://127.0.0.1:5183/#poses) | Search 528 combinations of 24 gestures and 22 stances. Switch between clay, line art and depth. Select a study to save five views individually or together, send the pose to Drape, or use it in Atlas. |
+| [Atlas](http://127.0.0.1:5183/#atlas) | Choose a character, portrait, outfit and pose. Copy a prompt in English or Chinese, download a PNG sheet, or share a link to the combination. |
+| [Viewer](http://127.0.0.1:5183/#splats) | Orbit a Gaussian splat, fly around it, or import a self-contained GLB, PLY splat, SPZ, SPLAT or KSPLAT. Choose **Try Mina** or open a cutout PNG or portrait on a plain background to create a downloadable silhouette relief. Compare it to the input and adjust detail, matte tolerance and thickness. |
 
 The hand study uses a rigged mesh with procedural joint motion, six custom shader materials, sparks and a bloom pass. Drape uses joint-driven surfaces, leg collisions and a spring model for gusts. It is a drawing aid. Extreme joint angles can intersect the fabric. Use NeDO or Blender for physics simulations. The pose collection is procedurally composed. Some combinations are better suited to stylized studies.
 
-The photo relief uses distance from the silhouette to estimate thickness and mirrors visible colors onto the reverse side. It cannot recover hidden surfaces. The [4trix showcase](https://4trix.cn/model-release/) demonstrates a separate full-body reconstruction system. Its model and gallery subjects are excluded here.
+Atlas includes four original AI-generated turnarounds, four portraits, four outfit layouts and all 528 procedural poses. It recreates the recipe workflow with a starter library. The external catalog, image generation providers and MCP server are separate. Links carry only the six selection numbers. Use the public site to share outside your computer.
+
+Drape includes shirt, coat and puffer studies with sleeve length, fit and stiffness controls. Try **Notan** to reduce the light and shadow to two tones, then change the direction under **Light and background**.
+
+The photo relief uses distance from the silhouette to estimate thickness and mirrors visible colors onto the reverse side. It cannot recover hidden surfaces. The browser approximation and its measured splat count are independent of the unreleased single-photo workflow in the reference. The Mina demo uses an original AI-generated cutout. The [4trix showcase](https://4trix.cn/model-release/) demonstrates a separate full-body reconstruction system. Its model and gallery subjects are excluded here.
 
 ## Install the local tools
 
@@ -100,10 +107,14 @@ npm run preview:render
 
 The development server runs on port 5184. Browser checks and video rendering use desktop Chrome. Rendering also needs FFmpeg. The default 9.6-second loop renders at 1920 × 1080 and 60 fps. Use `WIDTH=1280 FPS=25 npm run preview:render` for a smaller file. The MP4 goes to `renders/afterform.mp4`. To rebuild the hand data after installing charbaby and MPFB, run `.tools/charbaby/.venv/bin/python scripts/hand.py`.
 
+### Public deployment
+
+Pushes to main run [the Pages workflow](.github/workflows/pages.yml). The build tests the studio, compiles two standalone WebGPU tools at pinned revisions and publishes only `dist/pages`. The website includes the corresponding Mesh2Hair source archive and third-party notices. For a local production build, run `npm ci` and `npm run pages` with Node.js 22.12+ and Bun. To exercise the published site, run `STUDIO_URL=https://wilsonwu-ai.github.io/afterform/ node tests/browser.mjs`.
+
 ## Sources and privacy
 
-The design references are the [character toolkit](https://x.com/stellargent_lab/status/2135507530386395453), [AC9](https://x.com/dextune/status/2135488048976761101), [first HandRef clip](https://x.com/toonup2/status/2135367898424324578), [pose gallery](https://x.com/wfg8888/status/2135381342804451386), [GNM](https://x.com/berryxia/status/2134902024001249701), [splat viewer](https://x.com/lgwny0120/status/2135308266909634886), [second HandRef clip](https://x.com/hiwise_aigc/status/2135370635190878547) and [NeDO](https://x.com/scottstts/status/2135534547907314126). [HandRef](https://handref.top/) and [WaveSpeed](https://wavespeed.ai/free-tools/ai-pose-gallery) informed the drawing tools. The source clips and third-party gallery assets are excluded.
+The design references are the [character toolkit](https://x.com/stellargent_lab/status/2135507530386395453), [AC9](https://x.com/dextune/status/2135488048976761101), [first HandRef clip](https://x.com/toonup2/status/2135367898424324578), [pose gallery](https://x.com/wfg8888/status/2135381342804451386), [GNM](https://x.com/berryxia/status/2134902024001249701), [splat viewer](https://x.com/lgwny0120/status/2135308266909634886), [second HandRef clip](https://x.com/hiwise_aigc/status/2135370635190878547), [NeDO](https://x.com/scottstts/status/2135534547907314126), [Pose & Character Atlas](https://x.com/kkkm2238/status/2135746057544061218), [anotherhandref](https://x.com/yqqHaley/status/2135846893980917894) and [single-photo splats](https://x.com/justianbuilds/status/2135929586685018545). [HandRef](https://handref.top/) and [WaveSpeed](https://wavespeed.ai/free-tools/ai-pose-gallery) informed the drawing tools. The source clips and third-party gallery assets are excluded.
 
 The hand geometry was derived from [MPFB's CC0 base mesh, targets and rig weights](https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.md). The viewer uses [Three.js](https://github.com/mrdoob/three.js) and [Spark](https://github.com/sparkjsdev/spark). Each external project and its assets retain their own terms, including [Humanoit model notices](https://github.com/azakhary/humanoit/blob/main/LICENSES.md) and [studio-engine](https://github.com/vibegameengine/studio-engine).
 
-This is a public repository. Keep photos in `references/`, generated work in `out/`, and private asset packs outside the checkout. The app binds to loopback. The core viewer processes selected files in the browser. Third-party installers and tools may need network access for packages, models and optional features.
+This is a public repository. Keep photos in `references/`, generated work in `out/`, and private asset packs outside the checkout. The local server binds to loopback. The core viewer processes selected files in the browser. Third-party installers and tools may need network access for packages, models and optional features.
