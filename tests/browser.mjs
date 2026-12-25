@@ -40,7 +40,7 @@ try {
   assert.match(png.suggestedFilename(), /png$/)
   await page.click('#tools')
   assert.equal(await page.locator('#tool-list > a span b').count(), 7)
-  assert.equal(await page.locator('.sources div').count(), 21)
+  assert.equal(await page.locator('.sources div').count(), 22)
   if (process.env.STUDIO_URL) assert.equal(await page.locator('a[href*="127.0.0.1"]').count(), 0)
   await page.keyboard.press('Escape')
   await go('drape')

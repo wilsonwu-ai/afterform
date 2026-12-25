@@ -446,3 +446,28 @@
     }
   }
 }
+
+#stylist .people i,
+#stylist #rail-photos i {
+  display: block;
+  background-size: auto 104%;
+  background-position: 2% center;
+  background-repeat: no-repeat;
+  background-color: #faf9f7;
+}
+#stylist #rail-photos i {
+  background-position: 6% center;
+}
+@media (max-width: 370px) {
+  #stylist #folio #show-foot [data-shot]:not(#grid button) {
+    padding: 8px 5px;
+    font-size: 10px;
+  }
+}
+
+#stylist.presenting #working {
+  display: none;
+}
+#stylist #folio [data-shot='5'] {
+  order: 1;
+}

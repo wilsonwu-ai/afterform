@@ -1,3 +1,5 @@
+import { fabrics as prepareFabric } from './weave.js'
+import { captureHead } from './capture.js'
 import { inspectGrid, colors } from './inspect.js'
 import { expressionRig } from './expression.js'
 import * as T from 'three'
@@ -304,7 +306,7 @@ function sleeve(root, chain, mat, skin, fit, cuff, puff, isLeg, hand, side, fold
       r += (0.001 + elbow * 0.005 + 0.005 * t ** 6) * folds * sin(t * 62 + 2.7 * cos(u * 2 + 4 * t))
       if (!isLeg && !draft) r *= 1 - 0.19 * T.MathUtils.smoothstep(t, 0.91, 0.95)
       if (isLeg) r *= mix(0.74, 1, T.MathUtils.smoothstep(t, 0.04, 0.22))
-      if (!isLeg) r *= 0.74 + 0.26 * T.MathUtils.smoothstep(t, 0, 0.075)
+      if (!isLeg) r *= 0.87 + 0.13 * T.MathUtils.smoothstep(t, 0, 0.092)
       return frame(j, u, r * fit, isLeg ? 1.04 : 1)
     }
     const arm = surface(root, mat, 42, end, cut)
@@ -317,19 +319,27 @@ function sleeve(root, chain, mat, skin, fit, cuff, puff, isLeg, hand, side, fold
     }
     ring(root, mat, (u) => cut(u, 1, end), 0.003)
     if (!isLeg) {
-      const radius = (base + (puff ? 0.019 : 0)) * fit
-      oval(
-        root,
-        arm.material.vertexColors
-          ? material(new T.Color().fromBufferAttribute(arm.geometry.attributes.color, 0))
-          : mat,
-        a.x,
-        a.y - 0.017,
-        a.z,
-        radius * 0.99,
-        radius * 0.89,
-        radius * 1.01,
-      )
+      const capMat = arm.material.vertexColors
+        ? material(new T.Color().fromBufferAttribute(arm.geometry.attributes.color, 0))
+        : mat
+      const cap = surface(root, capMat, 42, 12, (u, t) => {
+        const edge = cut(u, 0, 0)
+        const crown = a.clone().add(v(-side * 0.032, 0.039, 0))
+        return edge.lerp(crown, 1 - cos((t * PI) / 2)).addScaledVector(Y, 0.015 * sin(t * PI))
+      })
+      // Carry the sleeve's fabric and normals over the shoulder seam.
+      const capUV = cap.geometry.attributes.uv
+      for (let j = 0; j < capUV.count; j++) capUV.setY(j, 1 - (1 - capUV.getY(j)) * 0.12)
+      const armNormals = arm.geometry.attributes.normal
+      const capNormals = cap.geometry.attributes.normal
+      for (let j = 0; j < 43; j++) {
+        const n = v()
+          .fromBufferAttribute(armNormals, j)
+          .sub(v().fromBufferAttribute(capNormals, j))
+          .normalize()
+        armNormals.setXYZ(j, ...n)
+        capNormals.setXYZ(j, ...n.negate())
+      }
     }
   }
   const dir = c.clone().sub(b).normalize()
@@ -338,28 +348,100 @@ function sleeve(root, chain, mat, skin, fit, cuff, puff, isLeg, hand, side, fold
     palm.scale.x = side
     palm.quaternion.setFromUnitVectors(Y.clone().negate(), dir)
     palm.rotateY(side * 1.13)
-    oval(root, skin, ...c, 0.025, 0.032, 0.026)
+    oval(root, skin, ...c, 0.025, 0.035, 0.026)
   } else {
-    const shoe = material('#312622', { roughness: 0.44 })
-    const sole = material('#231e1a')
+    const shoe = material('#352720', { roughness: 0.49 })
+    const sole = material('#1f1916', { roughness: 0.82 })
+    const seam = material('#48352a')
     const boot = new T.Group()
     boot.position.copy(c)
     root.add(boot)
-    boot.rotation.y = side * 0.07
-    boot.rotation.x = clamp(-dir.z * 0.76, -1.1, 1.1)
-    oval(boot, shoe, 0, -0.035, 0.049, 0.048, 0.041, 0.125)
-    oval(boot, sole, 0, -0.069, 0.051, 0.049, 0.014, 0.127)
-    oval(boot, shoe, 0, 0.008, -0.001, 0.052, 0.076, 0.061)
-    ring(boot, shoe, (u) => v(0.051 * sin(u), 0.055, 0.061 * cos(u)), 0.004)
+    boot.rotation.y = side * 0.085
+    boot.rotation.x = clamp(-dir.z * 0.5, -1.1, 1.1)
+    const round = (x) => Math.sign(x) * abs(x) ** 0.79
+    // Continuous leather last from the top edge to the welt. Widen
+    // the ball of the foot and lift the arch above a short block heel.
+    const outline = (a, t) => {
+      const q = round(cos(a)),
+        u = round(sin(a))
+      const toe = profile(
+        [
+          [0, 0.052],
+          [0.4, 0.048],
+          [0.52, 0.063],
+          [0.66, 0.096],
+          [0.77, 0.153],
+          [0.87, 0.18],
+          [1, 0.181],
+        ],
+        t,
+      )
+      const heel = profile(
+        [
+          [0, -0.055],
+          [0.45, -0.054],
+          [0.85, -0.069],
+          [1, -0.068],
+        ],
+        t,
+      )
+      const z = mix(heel, toe, 0.5 + 0.5 * q)
+      const w = profile(
+        [
+          [0, 0.048],
+          [0.46, 0.04],
+          [0.7, 0.043],
+          [1, 0.047],
+        ],
+        t,
+      )
+      const raised =
+        0.022 * (1 - T.MathUtils.smoothstep(z, 0.005, 0.12)) +
+        0.005 * T.MathUtils.smoothstep(z, 0.14, 0.18)
+      const y = mix(0.092, -0.071, t) + raised * t ** 2
+      return v(u * w * (1 + 0.09 * sin(4 * q) * t * t), y, z)
+    }
+    surface(boot, shoe, 60, 36, outline)
+    surface(boot, sole, 60, 6, (a, t) => {
+      const p = outline(a, 1)
+      p.x *= 1.04
+      p.z = p.z * 1.021 - 0.001
+      p.y -= 0.012 * t
+      return p
+    })
+    surface(boot, sole, 60, 3, (a, t) => {
+      const p = outline(a, 1)
+      p.x *= 1.04 * (1 - t)
+      p.y -= 0.012
+      p.z = mix(p.z * 1.021 - 0.001, 0.05, t)
+      return p
+    })
+    const block = (a, t) =>
+      v(
+        0.038 * round(sin(a)) * (1 - 0.07 * t),
+        -0.056 - 0.027 * t,
+        -0.023 + 0.042 * round(cos(a)) * (1 - 0.06 * t),
+      )
+    surface(boot, sole, 40, 3, block)
+    surface(boot, sole, 40, 1, (a, t) => block(a, 1).lerp(v(0, -0.083, -0.023), t))
+    for (const t of [0, 0.048, 0.97]) ring(boot, seam, (a) => outline(a, t), 0.0014)
+    pipe(
+      boot,
+      seam,
+      Array.from({ length: 24 }, (_, i) => outline(side * 1.64, i / 23)),
+      0.0012,
+    )
+    surface(boot, sole, 56, 4, (a, t) => outline(a, 0).lerp(v(0, 0.081, 0), t))
   }
 }
 
 // Build all garment sections in metres in a waist-relative coordinate frame.
 // Fitted surfaces replace covered body parts so there is no unclothed render.
 export async function dress(s, assets, strain = false, pieces = false) {
-  const [portrait, print] = await Promise.all([
+  const [portrait, print, textile] = await Promise.all([
     s.portrait && loadImg(s.portrait),
     s.print && loadImg(s.print),
+    prepareFabric(!strain && !pieces),
   ])
   const root = new T.Group()
   const d = s.draft
@@ -370,8 +452,8 @@ export async function dress(s, assets, strain = false, pieces = false) {
     puff = g === 5
   const [, , softness, roughness] = textiles[s.fabric]
   const flow = softness * (1.28 - 0.008 * s.stiffness)
-  const skin = material(s.skin)
-  const cloth = material(print ? '#ffffff' : s.color, { roughness: Math.max(0.66, roughness) })
+  const skin = material(s.skin, { roughness: 0.86 })
+  const cloth = material(print ? '#ffffff' : s.color, { roughness: Math.max(0.54, roughness) })
   if (print) {
     cloth.map = texture(print)
     cloth.map.wrapS = cloth.map.wrapT = T.RepeatWrapping
@@ -383,7 +465,11 @@ export async function dress(s, assets, strain = false, pieces = false) {
   const ivory = material('#eee6d6')
   const shirt = g === 4 ? ivory : cloth
   const trousers = suit ? cloth : material(g === 0 ? '#dbd2bc' : '#323338')
-  const head = makeHead(root, s, assets, portrait, skin)
+  const sleeves = textile(shirt, 'sleeve')
+  const pants = pleat ? trousers : textile(trousers, 'leg')
+  const head =
+    (s.realism && (await captureHead(root, s, portrait))) ||
+    makeHead(root, s, assets, portrait, skin)
   const k = s.height / 176
   const pose = poses[s.pose],
     body = rig(pose)
@@ -424,7 +510,12 @@ export async function dress(s, assets, strain = false, pieces = false) {
       const bc = c.clone().sub(b).normalize()
       if (chains === arms && ab.y < -0.84 && bc.y < -0.78) {
         ab.x = (i ? -1 : 1) * max(abs(ab.x), 0.25)
-        bc.x = (i ? -1 : 1) * (pleat ? 0.24 : 0.09)
+        bc.x = (i ? -1 : 1) * (pleat ? 0.16 : 0.045)
+        if (pose.gesture === 'Relax') {
+          ab.z += i ? -0.06 : 0.025
+          bc.z += i ? 0.06 : -0.04
+          bc.x += i ? -0.015 : -0.07
+        }
       }
       ab.setLength(lengths[0] * k)
       bc.setLength(lengths[1] * k)
@@ -468,9 +559,9 @@ export async function dress(s, assets, strain = false, pieces = false) {
       )
     }
     const ripple =
-      (0.0052 * flow * sin(13 * a + 6 * y) +
-        0.0035 * sin(7 * a - 4 * y) +
-        0.0026 * sin(62 * y + 3 * sin(a * 3))) *
+      (0.0034 * flow * sin(13 * a + 6 * y) +
+        0.0028 * sin(7 * a - 4 * y) +
+        0.0015 * sin(62 * y + 3 * sin(a * 3))) *
       furrow
     const extra = puff ? 0.021 + 0.021 * abs(sin(PI * t * 6)) ** 0.42 : 0
     const r = radius + extra + ripple
@@ -483,24 +574,30 @@ export async function dress(s, assets, strain = false, pieces = false) {
       y,
     )
     const z =
-      (y < 0.28 ? radius * 0.72 : cap) +
+      mix(radius * 0.72, cap, T.MathUtils.smoothstep(y, 0.245, 0.306)) +
       ripple +
       extra +
       0.015 * max(0, q) * Math.exp(-((y - 0.204) ** 2) * 95)
     return v(u * r, y + 0.005 * t * sin(a * 3), z * q)
   }
-  const bodice = surface(root, shirt, 104, 80, torso)
+  const bodice = surface(root, textile(shirt, g === 6 ? 'tee' : 'body'), 104, 80, torso)
   if (g !== 4) inspect?.(bodice, 104, 'body')
   ring(root, shirt, (a) => torso(a, 1), 0.0035)
   const collarHeight =
-    d?.neck != null ? [0.012, 0.05, 0.033][d.neck] : puff || g === 0 ? 0.06 : 0.025
-  surface(root, pieces && g !== 4 ? material(colors.neck) : shirt, 64, 10, (a, t) =>
-    v(
-      (0.056 + 0.022 * t) * sin(a),
-      0.38 + collarHeight * (1 - t) - 0.006 * max(0, cos(a)),
-      (0.059 + 0.022 * t) * cos(a),
-    ),
-  )
+    d?.neck != null ? [0.009, 0.032, 0.023][d.neck] : puff || g === 0 ? 0.046 : 0.014
+  const collarMat = pieces && g !== 4 ? material(colors.neck) : shirt
+  const collar = (a, t) => {
+    const r = 0.056 + 0.016 * t ** 1.6 + 0.0012 * sin(9 * a + t * 1.8)
+    return v(
+      r * sin(a),
+      0.382 + collarHeight * (1 - t) - 0.007 * max(0, cos(a)),
+      (r + 0.006) * cos(a),
+    )
+  }
+  surface(root, collarMat, 72, 10, collar)
+  ring(root, collarMat, (a) => collar(a, 0), 0.0016)
+  ring(root, collarMat, (a) => collar(a, 0.9), 0.001)
+  surface(root, trim, 72, 6, (a, t) => collar(a, 0).lerp(v(0, 0.373, 0), t))
   if (suit || coat || g === 4 || d?.neck === 2) {
     const lapel = (side, u, t) => {
       const a = side * (mix(0.04, 0.83, u) * (1 - t) + t * (0.04 + u * 0.064))
@@ -535,7 +632,7 @@ export async function dress(s, assets, strain = false, pieces = false) {
     sleeve(
       root,
       chain,
-      shirt,
+      sleeves,
       skin,
       armFit,
       d?.sleeve ? min(1, d.sleeve / (56.6 * k)) : s.sleeve / 100,
@@ -553,7 +650,7 @@ export async function dress(s, assets, strain = false, pieces = false) {
     sleeve(
       root,
       chain,
-      trousers,
+      pants,
       skin,
       lowerFit,
       pleat ? 0 : 1,
@@ -615,8 +712,8 @@ export async function dress(s, assets, strain = false, pieces = false) {
       const fold =
         furrow *
         (d?.fall === 0 ? 0.12 : 1) *
-        (0.003 + 0.014 * t) *
-        Math.asin(0.979 * sin(a * (g === 4 ? 19 : 29) + 0.43 * t))
+        (0.003 + 0.011 * t) *
+        Math.asin(0.979 * sin(a * (g === 4 ? 19 : 29) + 0.43 * t + 0.45 * sin(6 * a + 1.6 * t)))
       const r = d
         ? mix(
             mix(waist, hips + 0.007, T.MathUtils.smoothstep(t * length, 0, 0.18)),
@@ -648,7 +745,7 @@ export async function dress(s, assets, strain = false, pieces = false) {
       }
       return p
     }
-    const lower = surface(root, cloth, cols, rows, shape)
+    const lower = surface(root, textile(cloth, d?.fall === 0 ? 'tee' : 'skirt'), cols, rows, shape)
     inspect?.(lower, cols, 'skirt', neutral)
     moving.push(lower)
     if (g === 2) moving.push(bodice)

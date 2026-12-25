@@ -13,7 +13,7 @@ export const showcase = `<section id="folio" hidden aria-label="Client presentat
   <div id="show-sheet"><div id="show-flat"></div><div id="show-values"></div></div>
   <div id="show-foot"><div class="show-label"><small></small><h2></h2><span></span></div>
     <div class="show-options">
-      <div class="show-angles">${bar(['Front', '¾', 'Side', 'Back', 'Detail', 'Turn'], 'shot')}</div>
+      <div class="show-angles">${bar(['Front', '¾', 'Side', 'Back', 'Detail', 'Turn', 'Face'], 'shot')}</div>
       <div class="show-rack"><div class="rack-type">${bar(['Looks', 'Models'], 'rack')}</div><div id="rail-photos"></div></div>
     </div>
   </div></section>`
@@ -65,6 +65,7 @@ export function showcaseMode({ $, all, get, apply, stage, title, tab, share }) {
     select('rack', rack)
     select('choice', rack ? who : outfit)
     select('shot', shot)
+    $('[data-shot="5"]').setAttribute('aria-pressed', String(stage.controls.autoRotate))
     stage.resize()
   }
   function thumbnails() {
@@ -83,9 +84,9 @@ export function showcaseMode({ $, all, get, apply, stage, title, tab, share }) {
             (rack
               ? '<i style="background-image:url(' +
                 path +
-                'atlas.webp);background-position:' +
-                (100 * i) / 3 +
-                '% 50%"></i>'
+                'studio/' +
+                name.toLowerCase() +
+                '.webp)"></i>'
               : '<img src="' + path + 'cut-' + i + '.jpg" alt="">') +
             '</button>',
         )
@@ -97,10 +98,8 @@ export function showcaseMode({ $, all, get, apply, stage, title, tab, share }) {
     else outfit = i
     const patch =
       i === 0 ? pick(hero, rack ? avatarKeys : garmentKeys) : rack ? person(i - 1) : design(i - 1)
-    await apply({ ...patch, angle: 0 }, true)
-    shot = 0
-    stage.controls.autoRotate = false
-    stage.view(0)
+    await apply(patch, true)
+    frameShot()
     refresh()
   }
   $('#rail-photos').onclick = (e) => {
@@ -117,14 +116,24 @@ export function showcaseMode({ $, all, get, apply, stage, title, tab, share }) {
       display = +b.dataset.display
       refresh()
     }
+  function frameShot() {
+    stage.view([0, 1, 2, 5, 0, 0, 0][shot], shot === 4 ? 'garment' : shot === 6)
+  }
   for (const b of all('[data-shot]'))
     b.onclick = () => {
       if (display === 0) display = 2
       const index = +b.dataset.shot
-      shot = shot === 5 && index === 5 ? 0 : index
-      stage.controls.autoRotate = shot === 5
+      if (index === 5) stage.controls.autoRotate = !stage.controls.autoRotate
+      else {
+        shot = index
+        stage.controls.autoRotate = false
+        frameShot()
+        if (shot === 6) {
+          rack = 1
+          thumbnails()
+        }
+      }
       refresh()
-      if (shot !== 5) stage.view([0, 1, 2, 5, 0][shot], shot === 4 ? 'garment' : false)
     }
   $('#scene-change').onclick = async () => {
     await apply({ room: (get().room + 1) % 3 })
@@ -134,6 +143,7 @@ export function showcaseMode({ $, all, get, apply, stage, title, tab, share }) {
   function close() {
     if (!showing) return
     showing = false
+    stage.showroom(false)
     stage.controls.autoRotate = false
     $('#rotate-look').setAttribute('aria-pressed', 'false')
     host.classList.remove('presenting')
@@ -153,21 +163,33 @@ export function showcaseMode({ $, all, get, apply, stage, title, tab, share }) {
     }
   })
   window.addEventListener('hashchange', close)
-  async function open() {
+  async function open(query = new URLSearchParams()) {
     tab('design')
     showing = true
+    stage.showroom(true)
     hero = structuredClone(get())
     who = outfit = rack = 0
     shot = hero.angle === 5 ? 3 : hero.angle <= 2 ? hero.angle : 0
     display = hero.draft ? 1 : 2
+    if (/^[012346]$/.test(query.get('shot'))) shot = Number(query.get('shot'))
+    if (query.get('face') === '1') shot = 6
+    if (shot === 6) {
+      display = 2
+      rack = 1
+    }
+    if (/^[012]$/.test(query.get('layout'))) display = Number(query.get('layout'))
     stage.controls.autoRotate = false
     host.classList.add('presenting')
     document.body.classList.add('client-mode')
     $('#folio').hidden = false
     thumbnails()
     await apply({ study: 0 }, true)
+    if (!showing) return
+    if (shot === 6 || query.has('shot')) frameShot()
+    stage.controls.autoRotate = query.get('turn') === '1'
     refresh()
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   }
-  return { open, close, isOpen: () => showing }
+  const snapshot = () => showing && { layout: display, shot, turn: stage.controls.autoRotate }
+  return { open, close, snapshot }
 }

@@ -101,10 +101,12 @@ ${board}
 </section>
 <section data-panel="avatar" hidden>
 <h3>Character</h3>
-<div class="samples people">${people.map(([name], i) => `<button data-person="${i}"><i style="background-image:url('${base}atlas.webp');background-position:${(i * 100) / 3}% 50%"></i><span>${name}</span></button>`).join('')}</div>
+<div class="samples people">${people.map(([name], i) => `<button data-person="${i}"><i style="background-image:url('${base}studio/${name.toLowerCase()}.webp')"></i><span>${name}</span></button>`).join('')}</div>
+<div class="choices">${toolbar(['Sculpt', 'Studio portrait'], 'realism')}</div>
+<p id="portrait-note"></p>
 ${expressions}<h3>Portrait</h3>
 <div class="actions">${file('portrait-file', 'Fit headshot')}<button id="default-face">Restore face</button></div>
-<p>Use a clear, front-facing adult portrait you have permission to use. Face fitting runs on this device. Choose the hair and jaw settings below.</p>
+<p>Use a clear, front-facing adult portrait you have permission to use. Face fitting runs on this device.</p>
 <label class="tone">Skin tone<input type="color" data-field="skin"></label>
 <h3>Hair</h3><div class="choices">${toolbar(['Fringe', 'Coils', 'Waves', 'Crop'], 'hair')}</div>
 <label class="tone">Hair color<input type="color" data-field="hairColor"></label>
@@ -221,6 +223,11 @@ function labels() {
     : 'Draft a pattern or import a tech pack →'
   work.render(pinned)
   faceControls.sync()
+  $('#portrait-note').textContent = s.realism
+    ? s.portrait
+      ? 'Your portrait supplies the front of the face. The model supplies the hair and profile.'
+      : 'Three studio views shape the face, hair and profile. Hair edits switch to Sculpt.'
+    : 'Sculpt lets you style the hair and adjust the face.'
   $('.caption span').textContent =
     personName + ' · ' + textiles[s.fabric][0] + ' · ' + s.height + ' cm'
   $('#who').textContent = personName + ' / Change'
@@ -229,6 +236,7 @@ function labels() {
     ['room', 'room'],
     ['study', 'study'],
     ['hair', 'hair'],
+    ['realism', 'realism'],
     ['fabric', 'fabric'],
     ['person', 'avatar'],
     ['dye', 'color'],
@@ -285,7 +293,8 @@ function apply(patch, reset = false) {
 }
 for (const b of all('[data-study]')) b.onclick = () => apply({ study: +b.dataset.study })
 for (const b of all('[data-room]')) b.onclick = () => apply({ room: +b.dataset.room })
-for (const b of all('[data-hair]')) b.onclick = () => apply({ hair: +b.dataset.hair })
+for (const b of all('[data-hair]')) b.onclick = () => apply({ hair: +b.dataset.hair, realism: 0 })
+for (const b of all('[data-realism]')) b.onclick = () => apply({ realism: +b.dataset.realism })
 for (const b of all('[data-forward]')) b.onclick = () => $('#' + b.dataset.forward).click()
 for (const b of all('[data-tab]')) b.onclick = () => tab(b.dataset.tab)
 for (const b of all('[data-person]')) b.onclick = () => apply(person(+b.dataset.person), true)
@@ -309,6 +318,7 @@ for (const input of all('[data-field]')) {
   input.oninput = () => {
     const k = input.dataset.field
     state = { ...state, [k]: input.type === 'color' ? input.value : +input.value }
+    if (k === 'hairColor') state.realism = 0
     if (k === 'grip') state.fingers = null
     if (k === 'color') state.print = null
     if (k === 'ease') state.patternWaist = 0
@@ -394,7 +404,7 @@ $('#backup').onclick = () => jsonFile({ afterform: 1, look: state }, 'afterform-
 async function prepareImage(file, face) {
   const image = await createImageBitmap(file)
   const canvas = document.createElement('canvas')
-  const size = face ? 520 : 640
+  const size = 640
   canvas.width = canvas.height = size
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
   const k = size / Math.max(image.width, image.height)
@@ -421,7 +431,7 @@ async function prepareImage(file, face) {
       .slice(0, 3)
       .map((x) => x.toString(16).padStart(2, '0'))
       .join('')
-  return { portrait: src, scan, skin }
+  return { portrait: src, scan, skin, realism: 1 }
 }
 for (const b of all('[data-file]')) {
   const field = $('#' + b.dataset.file)
@@ -493,7 +503,7 @@ $('#save-panel form').onsubmit = async (e) => {
         : kind === 'garment'
           ? pick(state, garmentKeys)
           : state
-    const entry = await storeLook(payload, name, kind, share && show.isOpen())
+    const entry = await storeLook(payload, name, kind, share && show.snapshot())
     status.value = ''
     if (share) {
       $('#confirm-save').hidden = true
@@ -678,6 +688,6 @@ export async function stylist() {
     revision === routeVersion &&
     !$('#working').value.includes('revoked')
   )
-    await show.open()
+    await show.open(query)
   initialized = true
 }

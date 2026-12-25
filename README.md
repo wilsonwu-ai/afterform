@@ -2,9 +2,17 @@
 
 [**Open the 3D stylist**](https://wilsonwu-ai.github.io/afterform/) · [Build an Atlas recipe](https://wilsonwu-ai.github.io/afterform/#atlas) · [Try photo to splats](https://wilsonwu-ai.github.io/afterform/#splats?study=mina)
 
-Afterform is an interactive fitting room for comparing outfits on a dressed 3D figure. Start with an avatar, adjust measurements, pick a garment, and try different fabrics and poses. Use **Compare** to pin one version while editing a second. Open **Toolbox → Explore all 21 X references** to find an in-app entry for every study.
+Afterform is an interactive fitting room for comparing outfits on a dressed 3D figure. Start with an avatar, adjust measurements, pick a garment, and try different fabrics and poses. Use **Compare** to pin one version while editing a second. Open **Toolbox → Explore all 22 X references** to find an in-app entry for every study.
 
 [![A pleated dress shown with its pattern and finished measurements](docs/collection.jpg)](https://wilsonwu-ai.github.io/afterform/#stylist?collection=01&present=1)
+
+## Studio portraits
+
+[Open the portrait showroom](https://wilsonwu-ai.github.io/afterform/#stylist?collection=01&present=1&face=1). Choose a model, then select **Turn** or drag to see the profile. **Front** returns to the full outfit. Choose **Both** to see the pattern alongside the fitting. The shared link remembers the selected camera preset, layout and turn setting. Free orbit and scroll zoom stay local.
+
+In **Edit → Avatar**, choose **Studio portrait** or **Sculpt**. The studio heads use original AI-generated front, side and back images of four fictional adults. The browser fits the silhouettes to a 3D surface, projects the images onto it and renders a layer of oriented Gaussian splats in **Present**. The splat count adapts to screen size and zoom. The editable garment, body, hands and footwear use meshes. GLB exports include the textured geometry. The additional splat layer runs in the showroom.
+
+**Fit headshot** uses landmarks from one authorized adult portrait to blend the visible face onto the selected model. Hair, head shape and unseen angles still come from that model. Use an evenly lit, front-facing photo with a clear forehead. Hair edits switch to **Sculpt**. The [single-image splat demonstration](https://x.com/9Satoooh/status/2136282008137715767) inspired the viewing experience. Afterform does not reconstruct a complete person or recover exact body measurements from one photo.
 
 ## From pattern to model
 
@@ -151,7 +159,7 @@ Pushes to main run [the Pages workflow](.github/workflows/pages.yml). The build 
 
 The design references are the [character toolkit](https://x.com/stellargent_lab/status/2135507530386395453), [AC9](https://x.com/dextune/status/2135488048976761101), [first HandRef clip](https://x.com/toonup2/status/2135367898424324578), [pose gallery](https://x.com/wfg8888/status/2135381342804451386), [GNM](https://x.com/berryxia/status/2134902024001249701), [splat viewer](https://x.com/lgwny0120/status/2135308266909634886), [second HandRef clip](https://x.com/hiwise_aigc/status/2135370635190878547), [NeDO](https://x.com/scottstts/status/2135534547907314126), [Pose & Character Atlas](https://x.com/kkkm2238/status/2135746057544061218), [anotherhandref](https://x.com/yqqHaley/status/2135846893980917894) and [single-photo splats](https://x.com/justianbuilds/status/2135929586685018545). [HandRef](https://handref.top/) and [WaveSpeed](https://wavespeed.ai/free-tools/ai-pose-gallery) informed the drawing tools. The source clips and third-party gallery assets are excluded.
 
-The next ten references are linked directly from [the in-app source list](src/tools.js). They informed the character workflow, synchronized pattern editing, shirt components, architectural backdrop, skin and hair, strain display, hand posing, expressions, sizing and client presentation. The studio implements those ideas using its own garment blocks and mesh renderer. It does not run GarmentCode, SynthFace or a pretrained splat collection for the dressed model.
+The next eleven references are linked directly from [the in-app source list](src/tools.js). They informed the character workflow, synchronized pattern editing, shirt components, architectural backdrop, skin and hair, strain display, hand posing, expressions, sizing, client presentation and multiview portraits. The studio implements those ideas using its own garment blocks and mesh renderer. It does not run GarmentCode, SynthFace or a pretrained splat collection for the dressed model.
 
 The hand geometry was derived from [MPFB's CC0 base mesh, targets and rig weights](https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.md). The viewer uses [Three.js](https://github.com/mrdoob/three.js) and [Spark](https://github.com/sparkjsdev/spark). Each external project and its assets retain their own terms, including [Humanoit model notices](https://github.com/azakhary/humanoit/blob/main/LICENSES.md) and [studio-engine](https://github.com/vibegameengine/studio-engine).
 

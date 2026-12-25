@@ -21,6 +21,7 @@ try {
   })
   p.on('console', (m) => {
     if (m.type() === 'error') console.log(m.text().slice(0, 220))
+    if (m.text().includes('Shader Error')) errors.push(m.text().slice(0, 240))
   })
   const shot = async (name) => {
     if (!process.env.SHOTS) return
@@ -171,16 +172,30 @@ try {
   await click('#present-look')
   await p.waitForSelector('#show-sheet')
   await shot('present')
-  await click('[data-display="2"]')
+  await click('button[data-display="2"]')
   await click('#scene-change')
   await click('#scene-change')
   await click('[data-shot="1"]')
   await shot('dark')
   await click('[data-choice="2"]')
   await click('[data-choice="0"]')
+  await click('[data-shot="6"]')
+  await p.waitForSelector('.runway[data-render="gaussians"][data-splats]')
+  await p.waitForFunction(() => Number(document.querySelector('.runway').dataset.splats) > 60000)
+  for (const who of [1, 2, 4, 3]) {
+    await click('[data-choice="' + who + '"]')
+    await p.waitForSelector('[data-choice="' + who + '"][aria-pressed="true"]')
+    assert.equal(await p.getAttribute('[data-shot="6"]', 'aria-pressed'), 'true')
+    assert.equal(await p.getAttribute('.runway', 'data-render'), 'gaussians')
+  }
+  await click('[data-shot="5"]')
+  assert.equal(await p.getAttribute('[data-shot="6"]', 'aria-pressed'), 'true')
+  await click('[data-shot="5"]')
+  assert.equal(await p.getAttribute('[data-shot="5"]', 'aria-pressed'), 'false')
+  await shot('portrait')
   await click('[data-rack="1"]')
   await click('[data-choice="3"]')
-  await click('[data-display="1"]')
+  await click('button[data-display="1"]')
   await p.waitForFunction(() =>
     document.querySelector('.show-label span').textContent.includes('Rowan'),
   )
@@ -190,11 +205,15 @@ try {
     await p.waitForSelector('#link-box input')
     const link = await p.inputValue('#link-box input')
     assert.ok(link.includes('present=1'))
+    assert.ok(link.includes('shot=6'))
     const client = await b.newPage()
     try {
       await client.goto(link)
       await client.waitForSelector('#show-sheet')
       assert.match(await client.textContent('.show-label span'), /Rowan/)
+      await client.waitForSelector('.runway[data-render="gaussians"]')
+      assert.equal(await client.getAttribute('[data-shot="6"]', 'aria-pressed'), 'true')
+      assert.equal(await client.getAttribute('button[data-display="1"]', 'aria-pressed'), 'true')
       assert.equal(await client.textContent('.show-label h2'), 'Custom dress')
       assert.equal(await client.textContent('#show-values'), await p.textContent('#show-values'))
     } finally {
@@ -217,10 +236,16 @@ try {
   }
   for (const width of [320, 390, 768, 1080, 1200]) {
     await p.setViewportSize({ width, height: 844 })
-    await click('[data-display="1"]')
+    await click('button[data-display="1"]')
+    const angles = await p.locator('.show-angles').boundingBox()
+    assert.ok(
+      angles.x >= 0 && angles.x + angles.width <= width + 1,
+      'Camera buttons fit at ' + width,
+    )
     if (width === 390) await shot('mobile-show')
     await click('#exit-show')
     await p.waitForSelector('#board')
+    assert.equal(await p.getAttribute('.runway', 'data-render'), 'studio')
     assert.ok(
       await p.evaluate(
         () =>

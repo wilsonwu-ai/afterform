@@ -1,3 +1,4 @@
+import { portraitSplats } from './studio-splats.js'
 import { drawingPass } from './inspect.js'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -14,6 +15,8 @@ export function fitting(host) {
     antialias: true,
     preserveDrawingBuffer: true,
   })
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFShadowMap
   renderer.setPixelRatio(Math.min(1.8, devicePixelRatio))
   const canvas = renderer.domElement
   canvas.setAttribute(
@@ -30,9 +33,26 @@ export function fitting(host) {
   controls.maxZoom = 4.8
   controls.autoRotateSpeed = 2.55
   const key = new T.DirectionalLight(0xfff7ee, 1.86)
+  key.castShadow = true
+  key.shadow.mapSize.set(1024, 1024)
+  Object.assign(key.shadow.camera, {
+    left: -1.4,
+    right: 1.4,
+    top: 1.4,
+    bottom: -1.4,
+    near: 0.2,
+    far: 14,
+  })
+  key.shadow.camera.updateProjectionMatrix()
+  key.shadow.normalBias = 0.002
+  key.shadow.bias = -0.00014
+  key.shadow.radius = 3
+  key.shadow.intensity = 0.72
+  key.target.position.y = 0.97
+  scene.add(key.target)
   const rim = new T.DirectionalLight(0xfff5e5, 1.44)
   rim.position.set(-3, 4, -3)
-  scene.add(new T.HemisphereLight(0xfafaff, 0xe1d6c9, 1.6), key, rim)
+  scene.add(new T.HemisphereLight(0xfafaff, 0xdacfc4, 1.43), key, rim)
   const shadow = new T.Mesh(
     new T.PlaneGeometry(1, 1),
     new T.ShaderMaterial({
@@ -42,7 +62,7 @@ export function fitting(host) {
       vertexShader:
         'varying vec2 v; void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
       fragmentShader:
-        'varying vec2 v; void main(){gl_FragColor=vec4(.115,.072,.034,.54*exp(-dot(v,v)*21.));}',
+        'varying vec2 v; void main(){gl_FragColor=vec4(.105,.064,.042,.42*exp(-dot(v,v)*20.)+.3*exp(-dot(v,v)*66.));}',
     }),
   )
   shadow.rotation.x = -Math.PI / 2
@@ -53,6 +73,21 @@ export function fitting(host) {
   canvas.before(room)
   const assets = fittingAssets()
   const current = []
+  let splats,
+    showroom = false
+  function detailLayer() {
+    splats?.dispose()
+    splats = null
+    const head = current.at(-1)?.head
+    if (showroom && head?.capture && !study) {
+      head.updateWorldMatrix(true, false)
+      splats = portraitSplats(head, key, rim)
+      scene.add(splats.mesh)
+    }
+    host.dataset.render = splats ? 'gaussians' : head?.capture ? 'studio' : 'sculpt'
+    if (!splats) delete host.dataset.splats
+    dirty = true
+  }
   let revision = 0,
     frame = new T.Box3(),
     drag,
@@ -130,7 +165,7 @@ export function fitting(host) {
       m.root.position.x += target - center.x
       m.floor = shadow.clone()
       m.floor.position.set(target, 0, center.z)
-      m.floor.scale.set(Math.max(0.96, size.x), Math.max(0.55, size.z), 1)
+      m.floor.scale.set(Math.max(1.28, size.x), Math.max(0.84, size.z), 1)
       scene.add(m.root, m.floor)
       frame.union(m.box.translate(v(target - center.x, 0, 0)))
     })
@@ -141,6 +176,7 @@ export function fitting(host) {
     key.color.set([0xfff7ee, 0xfff3dc, 0xffc998][s.room])
     rim.intensity = s.room === 2 ? 1.98 : 1.18
     rim.color.set(s.room === 2 ? 0xffbe88 : 0xfff5e5)
+    detailLayer()
     resize()
     if (reset || closed) view(s.angle)
     closed = false
@@ -196,14 +232,30 @@ export function fitting(host) {
     if (!dirty && !controls.autoRotate && (!settings.wind || dt < 0.032)) return
     last = ms
     controls.update(dt)
-    for (const m of current) m.step(ms / 1000, m === current.at(-1) ? drag : null)
+    for (const m of current) {
+      m.step(ms / 1000, m === current.at(-1) ? drag : null)
+      const elevation = controls.getPolarAngle()
+      m.floor.rotation.order = 'YXZ'
+      m.floor.rotation.y = controls.getAzimuthalAngle()
+      m.floor.rotation.x = -Math.min(elevation, Math.PI * 0.5 - 0.14)
+      m.floor.visible = elevation <= Math.PI * 0.51
+    }
+    if (splats) {
+      const count = String(splats.update(cam, canvas))
+      if (host.dataset.splats !== count) host.dataset.splats = count
+    }
     paint(study)
     dirty = false
   }
   requestAnimationFrame(loop)
   return {
+    showroom(active) {
+      showroom = active
+      detailLayer()
+    },
     express(s) {
       current.at(-1)?.head.express(s)
+      splats?.setPose()
       dirty = true
     },
     update,

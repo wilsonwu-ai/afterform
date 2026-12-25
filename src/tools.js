@@ -97,6 +97,12 @@ const references = [
     'Present',
     '#stylist?present=1&collection=01',
   ],
+  [
+    '9Satoooh/status/2136282008137715767',
+    'Multiview portraits and Gaussian splats',
+    'Showroom',
+    '#stylist?collection=01&present=1&face=1',
+  ],
 ]
 const list = document.querySelector('#tool-list')
 list.innerHTML = `

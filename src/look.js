@@ -34,6 +34,7 @@ export const avatarKeys = [
   'skin',
   'portrait',
   'scan',
+  'realism',
   'hair',
   'hairColor',
   'jaw',
@@ -74,6 +75,7 @@ export function person(i) {
     skin,
     portrait: null,
     scan: null,
+    realism: 1,
     hair: i,
     hairColor: ['#251a18', '#201817', '#844121', '#a29a91'][i],
     jaw: 100,
@@ -126,6 +128,7 @@ export const ranges = {
   wink: [0, 100],
   blink: [0, 100],
   avatar: [0, 3],
+  realism: [0, 1],
   hair: [0, 3],
   room: [0, 2],
   jaw: [88, 112],
@@ -181,6 +184,11 @@ export function validate(input) {
         throw Error('Use a smaller image.')
       look[key] = input[key]
     }
+  if (
+    input.realism == null &&
+    (look.hair !== look.face || look.hairColor !== person(look.hair).hairColor)
+  )
+    look.realism = 0
   if (look.portrait) {
     const points = input.scan?.points
     if (

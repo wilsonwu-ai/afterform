@@ -36,6 +36,11 @@ try {
   await p.waitForFunction(() =>
     document.querySelector('.caption span').textContent.includes('Rowan'),
   )
+  await p.waitForSelector('.runway[data-render="studio"]')
+  await p.click('[data-hair="1"]')
+  await p.waitForSelector('.runway[data-render="sculpt"]')
+  await p.click('[data-realism="1"]')
+  await p.waitForSelector('.runway[data-render="studio"]')
   const portrait = await p.locator('.people i').first().screenshot()
   await p.setInputFiles('#portrait-file', {
     name: 'sample.png',
@@ -48,6 +53,12 @@ try {
       !document.querySelector('#working').textContent.includes('Fitting face'),
   )
   assert.match(await p.textContent('.caption span'), /Custom/, await p.textContent('#working'))
+  await p.waitForSelector('.runway[data-render="studio"]')
+  await p.click('#present-look')
+  await p.click('[data-shot="6"]')
+  await p.waitForSelector('.runway[data-render="gaussians"][data-splats]')
+  await p.click('#exit-show')
+  await tab('avatar')
   const [glb] = await Promise.all([p.waitForEvent('download'), p.click('#head-file')])
   assert.match(glb.suggestedFilename(), /Portrait.glb/)
   console.log('Passed portrait fitting and GLB export')

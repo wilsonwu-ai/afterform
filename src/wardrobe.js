@@ -61,6 +61,13 @@ export async function erase({ id, revoke }) {
   localStorage.removeItem(slot + id)
 }
 export function shareLink({ id, key, present }) {
+  const options = new URLSearchParams()
+  if (present) options.set('present', '1')
+  if (present && typeof present === 'object') {
+    options.set('layout', present.layout)
+    options.set('shot', present.shot)
+    if (present.turn) options.set('turn', '1')
+  }
   return (
     location.origin +
     location.pathname +
@@ -68,6 +75,6 @@ export function shareLink({ id, key, present }) {
     id +
     '.' +
     key +
-    (present ? '&present=1' : '')
+    (present ? '&' + options.toString() : '')
   )
 }

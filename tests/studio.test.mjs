@@ -113,6 +113,15 @@ test('garments, avatars, poses and save data round trip without transient values
   assert.throws(() => validate({ print: 'https://example.org/image.png' }))
   assert.throws(() => validate({ portrait: 'data:image/webp;base64,aA==', scan: { points: [] } }))
 })
+test('portrait selection preserves older custom hairstyles and validates studio mode', () => {
+  const legacy = person(2)
+  delete legacy.realism
+  assert.equal(validate(legacy).realism, 1)
+  assert.equal(validate({ ...legacy, hair: 1 }).realism, 0)
+  assert.equal(validate({ ...legacy, hairColor: '#113355' }).realism, 0)
+  assert.equal(validate({ ...legacy, realism: 0 }).realism, 0)
+  assert.throws(() => validate({ realism: 2 }))
+})
 test('imported DXF uses the two original garment panels and flags a small waist', () => {
   const sample = fromPattern(dxf(620, 0.86))
   assert.equal(sample.length, 62)
