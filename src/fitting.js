@@ -95,6 +95,106 @@ export function fitting(host) {
     dirty = true,
     last = 0,
     settings
+  let capFocus = false,
+    toile = false,
+    focusSide = 0,
+    focusNext = false
+  const capButtons = Array.from(host.querySelectorAll('[data-pin]'))
+  const neutral = new T.MeshStandardMaterial({
+    color: '#e7e4dc',
+    roughness: 0.92,
+    side: T.DoubleSide,
+  })
+  const form = new T.MeshStandardMaterial({ color: '#b5afa7', roughness: 0.88, side: T.DoubleSide })
+  const stitch = new T.MeshStandardMaterial({ color: '#8b4930', roughness: 0.82 })
+  // The dress form is only visible while inspecting the toile. It
+  // shares the garment's waist-relative coordinates and stays out of GLB.
+  const stand = new T.Group()
+  const metal = new T.MeshStandardMaterial({ color: '#b48f59', metalness: 0.53, roughness: 0.34 })
+  const wood = new T.MeshStandardMaterial({ color: '#523b2a', roughness: 0.61 })
+  function neck(top, bottom, y, h, mat) {
+    const m = new T.Mesh(new T.CylinderGeometry(top, bottom, h, 64), mat)
+    m.position.y = y
+    m.castShadow = m.receiveShadow = true
+    stand.add(m)
+  }
+  neck(0.047, 0.061, 0.399, 0.093, form)
+  neck(0.049, 0.049, 0.446, 0.003, metal)
+  neck(0.046, 0.049, 0.451, 0.008, wood)
+  neck(0.014, 0.029, 0.459, 0.009, wood)
+  neck(0.012, 0.013, 0.466, 0.011, metal)
+  neck(0.022, 0.018, 0.474, 0.009, wood)
+  neck(0.018, 0.022, 0.481, 0.005, wood)
+  stand.matrixAutoUpdate = false
+  stand.visible = false
+  scene.add(stand)
+  const inToile = () =>
+    capFocus && toile && !showroom && current.length === 1 && !!current[0].pins && !study
+  function draw() {
+    if (!inToile()) return paint(study)
+    // Keep these temporary construction materials out of GLB exports.
+    const original = []
+    current[0].root.traverse((o) => {
+      if (!o.isMesh || o.material.vertexColors) return
+      original.push([o, o.material])
+      o.material =
+        o.material.name === 'Construction seam'
+          ? stitch
+          : o.material.name === 'Skin' || o.name === 'Multiview portrait'
+            ? form
+            : neutral
+    })
+    const { head, root } = current[0]
+    stand.matrix.copy(root.matrixWorld)
+    stand.matrixWorldNeedsUpdate = true
+    stand.visible = true
+    head.visible = false
+    try {
+      paint(0)
+    } finally {
+      head.visible = true
+      stand.visible = false
+      for (const [mesh, mat] of original) mesh.material = mat
+    }
+  }
+  function pins() {
+    const m = current.at(-1)
+    const anchor = m?.pins?.[0]
+    const show =
+      capFocus &&
+      focusSide &&
+      !controls.autoRotate &&
+      !showroom &&
+      anchor &&
+      !host.classList.contains('pins-off') &&
+      current.length === 1 &&
+      Math.sin(controls.getAzimuthalAngle()) * anchor.side > -0.15
+    for (const button of capButtons) {
+      button.hidden = !show
+      if (!show) continue
+      const pos = m.root.localToWorld(anchor[button.dataset.pin].clone()).project(cam)
+      button.style.left = (1 + pos.x) * 50 + '%'
+      button.style.top = (1 - pos.y) * 50 + '%'
+      button.dataset.direction = anchor.side
+      button.setAttribute('aria-valuenow', settings.draft[button.dataset.pin])
+    }
+  }
+  function capMode(focus, plain) {
+    const changed = capFocus !== focus
+    capFocus = focus
+    host.classList.toggle('cap-view', focus)
+    toile = plain
+    if (focus && changed) focusNext = true
+    if (!focus) {
+      focusNext = false
+      focusSide = 0
+      if (changed && settings) view(settings.angle)
+    }
+    if (focusNext && current.at(-1)?.pins && current.length === 1) view(1, 'shoulder')
+    dirty = true
+  }
+  const shoulderZoom = () =>
+    Math.min(4.6, (2 * cam.right) / 0.575, (2 * cam.top) / (showroom ? 0.95 : 0.72))
   const resize = () => {
     const { clientWidth: w, clientHeight: h } = host
     if (!w || !h) return
@@ -105,6 +205,7 @@ export function fitting(host) {
     cam.bottom = -half
     cam.left = (-half * w) / h
     cam.right = -cam.left
+    if (focusSide) cam.zoom = shoulderZoom()
     cam.updateProjectionMatrix()
     dirty = true
   }
@@ -113,7 +214,18 @@ export function fitting(host) {
     if (frame.isEmpty()) return
     const center = frame.getCenter(v())
     center.y -= 0.005
-    if (detail) {
+    const target = current.at(-1)
+    focusSide =
+      (capFocus || detail === 'shoulder') &&
+      target?.pins &&
+      current.length === 1 &&
+      (!detail || detail === 'shoulder')
+        ? target.pins[0].side
+        : 0
+    if (focusSide) {
+      center.copy(target.root.localToWorld(v(0.076 * focusSide, showroom ? 0.29 : 0.222, 0.016)))
+      focusNext = false
+    } else if (detail) {
       const look = current.at(-1)
       center.copy(look.head.getWorldPosition(v()))
       if (detail === 'garment') center.y -= 0.42
@@ -122,9 +234,13 @@ export function fitting(host) {
     cam.position
       .copy(center)
       .add(
-        v(5 * sinAngle(i), 5 * Math.sin(slopes[i]), 5 * Math.cos(angles[i]) * Math.cos(slopes[i])),
+        v(
+          5 * sinAngle(i) * (focusSide || 1),
+          5 * Math.sin(slopes[i]),
+          5 * Math.cos(angles[i]) * Math.cos(slopes[i]),
+        ),
       )
-    cam.zoom = detail === 'garment' ? 1.68 : detail ? 3.65 : 1
+    cam.zoom = focusSide ? shoulderZoom() : detail === 'garment' ? 1.68 : detail ? 3.65 : 1
     cam.updateProjectionMatrix()
     controls.update()
     dirty = true
@@ -178,7 +294,14 @@ export function fitting(host) {
     rim.color.set(s.room === 2 ? 0xffbe88 : 0xfff5e5)
     detailLayer()
     resize()
-    if (reset || closed) view(s.angle)
+    if (
+      capFocus &&
+      current.length === 1 &&
+      models[0].pins &&
+      (focusNext || reset || closed || focusSide !== models[0].pins[0].side)
+    )
+      view(1, 'shoulder')
+    else if (reset || closed) view(s.angle)
     closed = false
     dirty = true
   }
@@ -244,7 +367,10 @@ export function fitting(host) {
       const count = String(splats.update(cam, canvas))
       if (host.dataset.splats !== count) host.dataset.splats = count
     }
-    paint(study)
+    room.hidden = !settings.room || inToile()
+    host.classList.toggle('toile', inToile())
+    pins()
+    draw()
     dirty = false
   }
   requestAnimationFrame(loop)
@@ -259,18 +385,19 @@ export function fitting(host) {
       dirty = true
     },
     update,
+    capMode,
     view,
     controls,
     resize,
     async png() {
-      paint(study)
+      draw()
       const snap = document.createElement('canvas')
       snap.width = canvas.width
       snap.height = canvas.height
       const ctx = snap.getContext('2d')
       ctx.fillStyle = study ? '#faf7ef' : '#e8e5df'
       ctx.fillRect(0, 0, snap.width, snap.height)
-      if (settings.room) {
+      if (settings.room && !inToile()) {
         await room.decode()
         ctx.filter = getComputedStyle(room).filter
         const w = snap.width,

@@ -8,30 +8,37 @@ export const names = {
   hem: ['Hem sweep', 60, 390],
   sleeve: ['Sleeve length', 14, 72],
   cuff: ['Sleeve opening', 15, 80],
+  spread: ['Cap spread', 0, 16],
+  opening: ['Shoulder opening', 0, 10],
   drop: ['Right side drop', 0, 28],
 }
 export const styles = {
-  shape: ['Sleeves', 'Straight', 'Puff', 'Bishop', 'Bell'],
+  shape: ['Sleeves', 'Straight', 'Puff', 'Bishop', 'Bell', 'Split cap'],
+  placement: ['Sleeved side', 'Both', 'Left', 'Right'],
   neck: ['Neckline', 'Crew', 'Stand', 'Point collar'],
   front: ['Front', 'Plain', 'Buttoned'],
   fall: ['Skirt', 'Smooth', 'Pleated'],
 }
 export const round = (x) => Math.round(x * 10) / 10
 export const blockFor = (s) => ([2, 4].includes(s.garment) ? s.garment : 6)
-export function fields(g) {
+export const splitCap = 4
+export const capDefaults = { spread: 6, opening: 7, placement: 0 }
+export function fields(g, d) {
+  const extra = d?.shape === splitCap ? ['spread', 'opening'] : []
   const body = ['chest', 'waist', 'length', 'hem', 'sleeve', 'cuff']
   return g === 6
-    ? body
+    ? [...body, ...extra]
     : g === 4
       ? ['waist', 'hips', 'length', 'hem', 'drop']
-      : ['chest', 'waist', 'hips', 'length', 'hem', 'drop', 'sleeve', 'cuff']
+      : ['chest', 'waist', 'hips', 'length', 'hem', 'drop', 'sleeve', 'cuff', ...extra]
 }
-export function details(g) {
+export function details(g, d) {
+  const extra = d?.shape === splitCap ? ['placement'] : []
   return g === 6
-    ? ['shape', 'neck', 'front']
+    ? ['shape', 'neck', 'front', ...extra]
     : g === 4
       ? ['fall']
-      : ['shape', 'neck', 'front', 'fall']
+      : ['shape', 'neck', 'front', 'fall', ...extra]
 }
 export function limits(g, k) {
   if (k === 'length') return g === 6 ? [45, 82] : g === 2 ? [71, 134] : [33, 96]
@@ -41,14 +48,15 @@ export function limits(g, k) {
 export function checkDraft(g, d) {
   if (!Object.hasOwn(blocks, g) || typeof d !== 'object' || !d)
     throw Error('Choose a shirt, dress or skirt.')
+  if (d.shape === splitCap) d = { ...capDefaults, ...d }
   const spec = {}
-  for (const k of fields(g)) {
+  for (const k of fields(g, d)) {
     const [lo, hi] = limits(g, k)
     if (!Number.isFinite(d[k]) || d[k] < lo || d[k] > hi)
       throw Error(names[k][0] + ' must be ' + lo + ' to ' + hi + ' cm.')
     spec[k] = round(d[k])
   }
-  for (const k of details(g)) {
+  for (const k of details(g, d)) {
     if (!Number.isInteger(d[k]) || !styles[k][d[k] + 1] || d[k] < 0)
       throw Error('Choose a valid ' + styles[k][0].toLowerCase() + '.')
     spec[k] = d[k]
@@ -107,6 +115,12 @@ export function checks(s, d) {
     warnings.push('Check floor clearance on the long side.')
   if (d.shape === 2) warnings.push('Gather the lower sleeve into the cuff.')
   if (d.shape === 1) warnings.push('Ease the extra volume into the sleeve cap.')
+  if (d.shape === splitCap) {
+    if (d.spread > 10) warnings.push('Check the stand away from the shoulder on a sample.')
+    if (d.sleeve - d.opening < 9)
+      warnings.push('The opening leaves a short outer seam. Check the hem finish.')
+    if (d.cuff < 30 && d.sleeve < 28) warnings.push('Check the opening around the upper arm.')
+  }
   return warnings
 }
 // Limited, deterministic edits leave unsupported requests untouched.
@@ -116,7 +130,7 @@ export function edit(g, d, text) {
     .trim()
     .replace(/[.!]$/, '')
     .replace(/^(please |make (the )?|set (the )?)/, '')
-  for (const k of details(g)) {
+  for (const k of details(g, d)) {
     const i = styles[k].findIndex(
       (name, i) =>
         i > 0 &&
@@ -130,17 +144,21 @@ export function edit(g, d, text) {
     if (i > 0) return checkDraft(g, { ...d, [k]: i - 1 })
   }
   const m = a.match(
-    /^(?:(double|halve|add|subtract|increase|reduce|shorten|lengthen|extend) )?(?:the )?(hem(?: sweep)?|sweep|waist|chest|hip[s]?|length|sleeve[s]?(?: length)?|cuff|drop)(?: (by |to )?([+\-]?\d+(?:\.\d+)?) *(cm|in|mm|%)?)?$/,
+    /^(?:(double|halve|add|subtract|increase|reduce|shorten|lengthen|extend) )?(?:the )?(hem(?: sweep)?|sweep|waist|chest|hip[s]?|length|sleeve[s]?(?: length)?|(?:cap )?spread|(?:shoulder )?opening|cuff|drop)(?: (by |to )?([+\-]?\d+(?:\.\d+)?) *(cm|in|mm|%)?)?$/,
   )
   if (m) {
     const [, verb, label, how, v, unit] = m
-    const k = label.startsWith('sleeve')
-      ? 'sleeve'
-      : label.startsWith('hip')
-        ? 'hips'
-        : label.startsWith('hem') || label === 'sweep'
-          ? 'hem'
-          : label
+    const k = label.endsWith('spread')
+      ? 'spread'
+      : label.endsWith('opening')
+        ? 'opening'
+        : label.startsWith('sleeve')
+          ? 'sleeve'
+          : label.startsWith('hip')
+            ? 'hips'
+            : label.startsWith('hem') || label === 'sweep'
+              ? 'hem'
+              : label
     let n = Number(v) * (unit === 'in' ? 2.54 : unit === 'mm' ? 0.1 : unit === '%' ? d[k] / 100 : 1)
     if (verb === 'double' && !v) n = 2 * d[k]
     else if (verb === 'halve' && !v) n = d[k] / 2
@@ -155,9 +173,9 @@ export function csvSpec(g, d, fabric, color) {
     ['Garment', blocks[g]],
     ['Fabric', fabric],
     ['Color', color],
-    ...details(g).map((k) => [styles[k][0], describe(k, d[k])]),
+    ...details(g, d).map((k) => [styles[k][0], describe(k, d[k])]),
     ['Measurement', 'Value (cm)'],
-    ...fields(g).map((k) => [names[k][0], d[k]]),
+    ...fields(g, d).map((k) => [names[k][0], d[k]]),
   ]
     .map((row) => row.join(','))
     .join('\r\n')

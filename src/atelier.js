@@ -1,6 +1,8 @@
 import './atelier.css'
 import {
   blocks,
+  splitCap,
+  capDefaults,
   names,
   styles,
   details,
@@ -37,7 +39,21 @@ export const panel = `
 <input id="pack-file" type="file" accept=".csv,.tsv,.xlsx,.pdf" hidden>
 <div class="choices blocks">${buttons(starters, 'block')}<button id="photo-draft">Photo ↑</button></div>
 <input id="draft-image" type="file" accept="image/png,image/jpeg,image/webp" hidden>
-<div class="actions draft-shortcuts"><button id="body-block">Fit to avatar</button><button id="map-pieces" aria-pressed="false">Map pieces</button></div><div id="small-board"></div>
+<div class="actions draft-shortcuts"><button id="body-block">Fit to avatar</button><button id="map-pieces" aria-pressed="false">Map pieces</button><button id="split-study" aria-pressed="false">Sleeve study</button></div>
+<div id="cap-settings" hidden>
+ <div class="pair"><b>Split cap</b><button id="pin-mode" aria-pressed="true">Handles</button><div class="choices"><button id="toile-mode">Toile</button><button id="fabric-mode">Fabric</button></div></div>
+ <div id="cap-placement"><span>Sleeved side</span><div class="choices">${buttons(
+   [
+     [0, 'Both'],
+     [1, 'Left'],
+     [2, 'Right'],
+   ],
+   'arm',
+ )}</div></div>
+ ${['opening', 'spread'].map((k) => `<label class="cap-slider"><span>${names[k][0]}</span><output></output><input type="range" step=".1" min="0" max="${names[k][2]}" data-cap="${k}" aria-label="${names[k][0]}"></label>`).join('')}
+ <p>Drag the arrows on the shoulder or the dots on the pattern. Measurements are in cm.</p>
+</div>
+<div id="small-board"></div>
 <p id="block-note"></p>
 <form id="instructions"><input aria-label="Pattern edit" placeholder="Try “hem +10 cm”"><button class="solid">Apply</button></form>
 <output id="draft-status" role="status"></output>
@@ -50,7 +66,7 @@ export const panel = `
 <details id="construction"><summary>Assembly notes</summary><ol></ol></details>
 <details id="edits"><summary>Revision history</summary><div></div></details>`
 export const board = `<div id="board">
-<div class="pair"><b>Pattern pieces</b><button id="expand-sheet">Enlarge ↗</button></div>
+<div class="pair"><b id="board-title">Pattern pieces</b><button id="expand-sheet">Enlarge ↗</button></div>
 <div id="paper"></div>
 <div id="board-info"><span></span><div class="pair"><button id="undo-piece">Undo</button><button id="redo-piece">Redo</button><button id="strain" aria-pressed="false">Stretch map</button></div></div>
 </div>`
@@ -65,7 +81,7 @@ export const dialogs = `
 </dialog>
 <dialog id="trace" class="draft-dialog"></dialog>`
 function inputs(g, d, attr) {
-  return fields(g)
+  return fields(g, d)
     .map((k) => {
       const [lo, hi] = limits(g, k)
       return (
@@ -86,7 +102,9 @@ function inputs(g, d, attr) {
     })
     .join('')
 }
-export function atelier({ $, all, get, apply, download, message, stretch, mapping }) {
+export function atelier({ $, all, get, apply, download, message, stretch, mapping, capMode }) {
+  let focused = false,
+    plain = true
   const undo = [],
     redo = []
   let active = '',
@@ -103,6 +121,7 @@ export function atelier({ $, all, get, apply, download, message, stretch, mappin
     const slot = wide.matches ? $('.salon') : $('#small-board')
     if ($('#board').parentNode !== slot) slot.append($('#board'))
     if (open) render()
+    else capMode(false, false)
   }
   wide.addEventListener('change', placement)
   function status(t = '') {
@@ -111,6 +130,7 @@ export function atelier({ $, all, get, apply, download, message, stretch, mappin
   function change(g, d, reason, color, opts = {}) {
     const s = get()
     const next = patchFor(g, d)
+    d = next.draft
     const before = draftFor(s),
       prevG = current()
     const deltas = Object.keys(d)
@@ -126,6 +146,7 @@ export function atelier({ $, all, get, apply, download, message, stretch, mappin
     undo.unshift({ look: s, label })
     if (undo.length > 24) undo.pop()
     redo.length = 0
+    if (d.shape === splitCap && before.shape !== splitCap) focused = true
     status(reason)
     apply({ ...next, ...opts, ...(color ? { color, print: null } : {}) })
   }
@@ -163,11 +184,13 @@ export function atelier({ $, all, get, apply, download, message, stretch, mappin
     const on = e.target.getAttribute('aria-pressed') !== 'true'
     e.target.setAttribute('aria-pressed', on)
     stretch(on)
+    render()
   }
   function reset() {
     undo.length = redo.length = 0
     status()
     active = ''
+    focused = false
   }
   function start(g) {
     const s = get(),
@@ -176,12 +199,65 @@ export function atelier({ $, all, get, apply, download, message, stretch, mappin
     change(g, d, blocks[g] + ' block')
   }
   for (const b of all('[data-block]')) b.onclick = () => start(+b.dataset.block)
+  function focusSleeve() {
+    if (current() === 4) return
+    focused = true
+    plain = true
+    active = ''
+    if (draftFor(get()).shape !== splitCap)
+      change(current(), { ...draftFor(get()), shape: splitCap }, 'Split sleeve cap')
+    else render()
+  }
+  $('#split-study').onclick = () => {
+    if (!focused) return focusSleeve()
+    focused = false
+    active = ''
+    render()
+  }
+  for (const b of all('[data-arm]'))
+    b.onclick = () => {
+      if (draftFor(get()).placement === +b.dataset.arm) return
+      change(current(), { ...draftFor(get()), placement: +b.dataset.arm }, 'Sleeved side')
+    }
+  $('#pin-mode').onclick = () => {
+    const off = $('.runway').classList.toggle('pins-off')
+    $('#pin-mode').setAttribute('aria-pressed', !off)
+    render()
+  }
+  for (const id of ['toile', 'fabric'])
+    $('#' + id + '-mode').onclick = () => {
+      plain = id === 'toile'
+      for (const selector of ['#map-pieces', '#strain'])
+        if ($(selector).getAttribute('aria-pressed') === 'true') $(selector).click()
+      render()
+    }
   function render(pinned = prev) {
     prev = pinned
     if (panel.hidden) return
     const s = get(),
       g = current(),
       d = draftFor(s)
+    if (d.shape !== splitCap) focused = false
+    $('#split-study').hidden = g === 4
+    $('#split-study').textContent = focused ? 'All pieces' : 'Sleeve study'
+    $('#split-study').setAttribute('aria-pressed', focused)
+    $('#cap-settings').hidden = !focused
+    $('#board-title').textContent = focused ? 'Sleeve panels' : 'Pattern pieces'
+    $('#board').classList.toggle('cap-focus', focused)
+    const mapped =
+      $('#map-pieces').getAttribute('aria-pressed') === 'true' ||
+      $('#strain').getAttribute('aria-pressed') === 'true'
+    if (focused) {
+      for (const b of all('[data-arm]'))
+        b.setAttribute('aria-pressed', +b.dataset.arm === d.placement)
+      $('#toile-mode').setAttribute('aria-pressed', !mapped && plain)
+      $('#fabric-mode').setAttribute('aria-pressed', !mapped && !plain)
+      for (const el of all('[data-cap]')) {
+        el.value = d[el.dataset.cap]
+        el.previousElementSibling.value = Number(el.value).toFixed(1) + ' cm'
+      }
+    }
+    capMode(focused, plain && !mapped)
     const before = pinned || undo[0]?.look
     const base = before && g === blockFor(before) ? draftFor(before) : null
     $('#undo-piece').disabled = !undo.length
@@ -192,17 +268,22 @@ export function atelier({ $, all, get, apply, download, message, stretch, mappin
         blocks[g].toLowerCase() +
         ' from this look. Import XLSX, CSV or text PDF.'
     for (const b of all('[data-block]')) b.setAttribute('aria-pressed', +b.dataset.block === g)
-    $('#paper').innerHTML = drawing(g, d, base, active, false, true)
+    $('#paper').innerHTML = drawing(g, d, base, active, false, true, focused)
     if ($('#map-pieces').getAttribute('aria-pressed') === 'true')
       for (const piece of all('#paper [data-piece]'))
         piece.querySelector('path').setAttribute('fill', piece.dataset.tint)
     $('#board-info span').textContent = base
       ? 'Dashed lines · ' + (pinned ? 'Pinned look' : 'Previous revision')
       : 'Drag a dot to resize · Tap a piece to locate it'
-    if (layout !== g) {
-      layout = g
+    if (focused)
+      $('#board-info span').textContent =
+        '↕ Opening and length · ↔ Cap spread' +
+        (base?.shape === splitCap ? ' · Dashed previous cut' : '')
+    const nextLayout = g + '-' + (d.shape === splitCap)
+    if (layout !== nextLayout) {
+      layout = nextLayout
       $('#dimensions').innerHTML = inputs(g, d, 'dim')
-      $('#modifiers').innerHTML = details(g)
+      $('#modifiers').innerHTML = details(g, d)
         .map(
           (k) =>
             '<h3>' +
@@ -217,6 +298,11 @@ export function atelier({ $, all, get, apply, download, message, stretch, mappin
             '</div>',
         )
         .join('')
+    }
+    const placementButtons = $('[data-type="placement"]')
+    if (placementButtons) {
+      placementButtons.hidden = focused
+      placementButtons.previousElementSibling.hidden = focused
     }
     for (const b of all('[data-style-id]'))
       b.setAttribute('aria-pressed', d[b.parentElement.dataset.type] === +b.dataset.styleId)
@@ -238,11 +324,23 @@ export function atelier({ $, all, get, apply, download, message, stretch, mappin
           ['neck band', 'stand', 'point collar'][d.neck] +
           '.',
       )
-      steps.push(
-        'Set the ' +
-          describe('shape', d.shape).toLowerCase() +
-          ' sleeves and close underarm and side seams.',
-      )
+      if (d.shape === splitCap) {
+        steps.push(
+          'Prepare front and back sleeve panels for ' +
+            ['both arms', 'the left arm', 'the right arm'][d.placement] +
+            '.',
+          'Match the front and back notches. Close the outer seam below the ' +
+            d.opening +
+            ' cm opening, then finish the free edges.',
+          'Check the ' + d.spread + ' cm cap spread and set the sleeve on a fitting sample.',
+        )
+        if (d.placement) steps.push('Finish the uncovered armhole with binding.')
+      } else
+        steps.push(
+          'Set the ' +
+            describe('shape', d.shape).toLowerCase() +
+            ' sleeves and close underarm and side seams.',
+        )
       if (d.shape === 2) steps.push('Gather the sleeves into ' + d.cuff + ' cm cuffs.')
     }
     if (g !== 6) {
@@ -271,7 +369,7 @@ export function atelier({ $, all, get, apply, download, message, stretch, mappin
       k = input.dataset.dim
     if (!input.checkValidity()) return
     const d = { ...draftFor(get()), [k]: +input.value }
-    $('#paper').innerHTML = drawing(current(), d, draftFor(get()), k, false, true)
+    $('#paper').innerHTML = drawing(current(), d, draftFor(get()), k, false, true, focused)
   }
   $('#dimensions').onchange = (e) => {
     const k = e.target.dataset.dim
@@ -287,6 +385,10 @@ export function atelier({ $, all, get, apply, download, message, stretch, mappin
     const b = e.target.closest('[data-style-id]')
     if (!b) return
     const k = b.parentElement.dataset.type
+    if (k === 'shape' && +b.dataset.styleId === splitCap) {
+      focusSleeve()
+      return
+    }
     active = k === 'shape' ? 'sleeve' : k
     change(current(), { ...draftFor(get()), [k]: +b.dataset.styleId }, b.textContent)
   }
@@ -304,6 +406,64 @@ export function atelier({ $, all, get, apply, download, message, stretch, mappin
   // Capture on the stable paper element because a drag regenerates the SVG.
   const paper = $('#paper')
   let drag, raf
+  function finishDrag() {
+    if (!drag) return
+    const { original, d, key, value } = drag
+    if (raf) {
+      cancelAnimationFrame(raf)
+      preview()
+    }
+    drag = null
+    if (value == null || d[key] === value) return
+    undo.unshift({ look: original, label: names[key][0] + ' · ' + d[key] + ' → ' + value + ' cm' })
+    undo.splice(24)
+    redo.length = 0
+    render()
+  }
+  function begin(key) {
+    finishDrag()
+    return { key, original: get(), g: current(), d: draftFor(get()) }
+  }
+  for (const el of all('[data-cap]')) {
+    el.oninput = () => {
+      if (!drag) drag = begin(el.dataset.cap)
+      drag.value = Number(el.value)
+      if (!raf) raf = requestAnimationFrame(preview)
+    }
+    el.onchange = finishDrag
+    el.onblur = finishDrag
+  }
+  function bindPin(pin) {
+    const key = pin.dataset.pin
+    pin.onpointerdown = (e) => {
+      if (!e.isPrimary || e.button !== 0) return
+      e.preventDefault()
+      if ($('#rotate-look').getAttribute('aria-pressed') === 'true') $('#rotate-look').click()
+      const ratio = key === 'spread' ? Number(pin.dataset.direction) : 0
+      drag = {
+        ...begin(key),
+        ratio,
+        scale: Math.max(5, $('.runway').clientWidth / 75),
+        start: ratio ? e.clientX : e.clientY,
+        id: e.pointerId,
+      }
+      pin.setPointerCapture(e.pointerId)
+    }
+    pin.onpointermove = paper.onpointermove
+    pin.onlostpointercapture = paper.onlostpointercapture
+    pin.onkeydown = (e) => {
+      const sign = { ArrowUp: 1, ArrowDown: -1, ArrowRight: 1, ArrowLeft: -1 }[e.key]
+      if (!sign) return
+      e.preventDefault()
+      const d = draftFor(get()),
+        [lo, hi] = limits(current(), key)
+      change(
+        current(),
+        { ...d, [key]: round(Math.max(lo, Math.min(hi, d[key] + sign * 0.5))) },
+        names[key][0],
+      )
+    }
+  }
   paper.onpointerdown = (e) => {
     const handle = e.target.closest('[data-grip]')
     if (!handle || e.button !== 0 || !e.isPrimary) return
@@ -345,30 +505,32 @@ export function atelier({ $, all, get, apply, download, message, stretch, mappin
   }
   paper.onlostpointercapture = (e) => {
     if (!drag || drag.id !== e.pointerId) return
-    const { original, d, key, value } = drag
-    if (raf) {
-      cancelAnimationFrame(raf)
-      preview()
-    }
-    drag = null
-    if (value == null || d[key] === value) return
-    undo.unshift({ look: original, label: names[key][0] + ' · ' + d[key] + ' → ' + value + ' cm' })
-    undo.splice(24)
-    redo.length = 0
-    render()
+    finishDrag()
   }
+  for (const pin of all('[data-pin]')) bindPin(pin)
   const sheet = $('#sheet-dialog')
   $('#expand-sheet').onclick = () => {
-    sheet.children[1].innerHTML = drawing(current(), draftFor(get()), null, active)
+    sheet.children[1].innerHTML = drawing(
+      current(),
+      draftFor(get()),
+      null,
+      active,
+      false,
+      false,
+      focused,
+    )
     sheet.showModal()
   }
   function select(e) {
     const piece = e.target.closest('[data-piece]')
-    if (!piece) return
+    if (!piece || e.target.closest('[data-grip]')) return
     if (sheet.open) sheet.close()
     active = piece.dataset.piece
     if ($('#map-pieces').getAttribute('aria-pressed') !== 'true') $('#map-pieces').click()
-    const el = $('[data-dim="' + active + '"]') || $('[data-type="' + active + '"] button')
+    const el =
+      (focused && active === 'sleeve' && $('[data-cap="spread"]')) ||
+      $('[data-dim="' + active + '"]') ||
+      $('[data-type="' + active + '"] button')
     el?.focus()
     el?.select?.()
     render()
@@ -414,7 +576,7 @@ export function atelier({ $, all, get, apply, download, message, stretch, mappin
       col === '' ? null : +col,
       $('#pack-unit').value,
     )
-    proposed = { ...draftFor(get(), g), ...found }
+    proposed = { ...capDefaults, ...draftFor(get(), g), ...found }
     $('#pack-values').innerHTML = inputs(g, proposed, 'proposal')
     for (const field of all('[data-proposal]')) {
       const label = field.nextElementSibling,
@@ -426,9 +588,9 @@ export function atelier({ $, all, get, apply, download, message, stretch, mappin
     $('#pack-summary').textContent =
       count +
       ' of ' +
-      fields(g).length +
+      fields(g, proposed).length +
       ' measurements found. Check full widths in cm. ' +
-      details(g)
+      details(g, proposed)
         .map((k) => describe(k, proposed[k]))
         .join(' · ')
     $('#pack-warnings').textContent =
@@ -492,5 +654,5 @@ export function atelier({ $, all, get, apply, download, message, stretch, mappin
       message(err.message)
     }
   }
-  return { placement, render, start, reset }
+  return { placement, render, start, reset, focusSleeve }
 }

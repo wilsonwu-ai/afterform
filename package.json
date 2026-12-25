@@ -22,7 +22,8 @@
     "cloth:check": "blender -b --factory-startup --python-exit-code 1 --python scripts/cloth.py -- --check",
     "test:browser": "npm run build && node tests/browser.mjs",
     "test:stylist": "npm run build && node tests/stylist.mjs",
-    "test:atelier": "npm run build && node tests/atelier.mjs"
+    "test:atelier": "npm run build && node tests/atelier.mjs",
+    "test:sleeve": "npm run build && node tests/sleeve.mjs"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "5.3.2",

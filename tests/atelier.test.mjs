@@ -80,3 +80,55 @@ test('stretch moves between threshold bands and returns to rest', () => {
   refresh()
   assert.equal(c.getX(0), before)
 })
+
+import { capDimensions, capPanels } from '../src/cap.js'
+import { splitCap } from '../src/spec.js'
+test('split caps keep the cuff fixed, round trip on both blocks, and reject invalid controls', () => {
+  for (const g of [2, 6]) {
+    const draft = edit(g, draftFor(fresh(), g), 'Split cap')
+    assert.equal(draft.shape, splitCap)
+    const changed = edit(g, edit(g, edit(g, draft, 'cap spread +4 cm'), 'opening 85 mm'), 'Left')
+    assert.equal(changed.opening, 8.5)
+    assert.equal(changed.placement, 1)
+    assert.equal(changed.spread, 10)
+    assert.equal(capDimensions(changed).width - capDimensions(draft).width, 2)
+    assert.equal(capDimensions(changed).hem, capDimensions(draft).hem)
+    assert.equal(capPanels(changed).length, 2)
+    const data = csvSpec(g, changed, 'Cotton', '#c2b6aa')
+    const { found } = readSpec(
+      data.split('\r\n').map((r) => r.split(',')),
+      g,
+    )
+    assert.deepEqual(found, changed)
+    const look = validate({ ...fresh(), ...patchFor(g, found) })
+    assert.deepEqual(look.draft, changed)
+    for (const key of ['opening', 'spread', 'placement'])
+      assert.throws(() => patchFor(g, { ...found, [key]: -1 }))
+    for (const sleeve of [14, 72])
+      for (const opening of [0, 10])
+        for (const spread of [0, 16]) {
+          const variant = { ...changed, sleeve, opening, spread }
+          const sheet = drawing(g, variant, null, '', true)
+          assert.doesNotMatch(sheet, /undefined|NaN|Infinity/)
+          assert.match(sheet, /Front cap × 1/)
+          assert.match(sheet, /Back cap × 1/)
+          assert.match(
+            drawing(g, { ...variant, placement: 0 }, draft, '', false, true, true),
+            /Front cap × 2/,
+          )
+        }
+    const straight = edit(g, changed, 'straight sleeves')
+    assert.ok(!('opening' in straight))
+    assert.ok(!('spread' in straight))
+    assert.ok(!('placement' in straight))
+  }
+  const inferred = readSpec(
+    [
+      ['Shoulder opening (mm)', 70],
+      ['Cap spread (cm)', 4],
+    ],
+    6,
+  )
+  assert.deepEqual(inferred.found, { shape: splitCap, opening: 7, spread: 4 })
+  assert.deepEqual(readSpec([['Cap spread', 7]], 4).found, {})
+})

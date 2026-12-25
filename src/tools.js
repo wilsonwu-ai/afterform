@@ -103,6 +103,12 @@ const references = [
     'Showroom',
     '#stylist?collection=01&present=1&face=1',
   ],
+  [
+    'myth_yasssun_/status/2136332234319974754',
+    'Open shoulder and split sleeve draping',
+    'Sleeve study',
+    '#stylist?panel=pattern&study=sleeve',
+  ],
 ]
 const list = document.querySelector('#tool-list')
 list.innerHTML = `

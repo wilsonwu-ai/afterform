@@ -1,8 +1,10 @@
-import { blocks, fields, details, styles, round, limits } from './spec.js'
+import { splitCap, blocks, fields, details, styles, round, limits } from './spec.js'
 
 const clean = (x) => String(x ?? '').trim()
 const size = /^(?:[2-6]?X{0,3}[SL]|M|XXS|XS|XL|XXL|(?:size\s*)?\d{1,2})$/i
 const labelPatterns = [
+  ['spread', /^(?:sleeve )?cap spread$/i],
+  ['opening', /^(?:shoulder|cap) (?:opening|gap)$/i],
   ['drop', /^(?:right(?: side)?|side|hem) drop|^drop$/i],
   ['cuff', /^(?:sleeve (?:opening|hem)|cuff|wrist)/i],
   ['sleeve', /^(?:sleeve(?: length| len)?|arm length)$/i],
@@ -58,7 +60,9 @@ export function readSpec(rows, g, column, unit = 'cm') {
       scale = factor(line.join(' ')) || scale
       continue
     }
-    const style = details(g).find((k) => styles[k][0].toLowerCase() === line[first].toLowerCase())
+    const style = details(g, { shape: splitCap }).find(
+      (k) => styles[k][0].toLowerCase() === line[first].toLowerCase(),
+    )
     if (style) {
       const value = styles[style].findIndex(
         (v, i) => i && v.toLowerCase() === line[first + 1]?.toLowerCase(),
@@ -76,7 +80,7 @@ export function readSpec(rows, g, column, unit = 'cm') {
       .replace(/\s+/g, ' ')
       .trim()
     const key = labelPatterns.find(([, re]) => re.test(title))?.[0]
-    if (!key || !fields(g).includes(key)) continue
+    if (!key || !fields(g, { shape: splitCap }).includes(key)) continue
     const value =
       column == null ? line.slice(i + 1).find((x) => Number.isFinite(number(x))) : line[column]
     if (!Number.isFinite(number(value))) continue
@@ -106,6 +110,18 @@ export function readSpec(rows, g, column, unit = 'cm') {
     else {
       found[key] = cm
       source[key] = line[i] + ' · ' + value + (half ? ' × 2' : '')
+    }
+  }
+  if ('opening' in found || 'spread' in found || 'placement' in found) {
+    if (found.shape === undefined) found.shape = splitCap
+    else if (found.shape !== splitCap) {
+      warnings.push(
+        'The selected sleeve style does not use split cap measurements. Those rows were skipped.',
+      )
+      for (const key of ['spread', 'opening', 'placement']) {
+        delete found[key]
+        delete source[key]
+      }
     }
   }
   return { found, source, warnings }

@@ -345,3 +345,146 @@
 #stylist .inspector .choices button:not(#grid button):not([aria-pressed='true']):hover {
   color: #923614;
 }
+
+#stylist .runway.toile {
+  background: radial-gradient(ellipse at 45% 33%, #8b8c8d, #393b3e);
+}
+#stylist .runway.toile .villa {
+  display: none;
+}
+#stylist .runway.toile .caption {
+  background: #fffefaef;
+  padding: 10px 14px;
+  border-radius: 9px;
+}
+#stylist .runway.toile .caption :is(small, span) {
+  color: #5b5651;
+}
+#stylist .runway button[data-pin]:not(#grid button) {
+  position: absolute;
+  z-index: 1;
+  width: 29px;
+  height: 29px;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  background: #ae401a;
+  box-shadow: 0 2px 7px #0004;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  color: white;
+  font: 18px/1 var(--mono);
+  touch-action: none;
+  cursor: ew-resize;
+}
+#stylist .runway button[data-pin='opening']:not(#grid button) {
+  cursor: ns-resize;
+}
+#stylist .runway button[data-pin]:active {
+  outline: 5px solid #f4ae7780;
+}
+#stylist #cap-settings {
+  margin: 12px 0;
+  padding: 13px 14px;
+  background: #f7f5f1;
+  border: 1px solid #e6dfd6;
+  border-radius: 12px;
+  font-size: 13px;
+}
+#stylist #cap-settings .choices {
+  display: flex;
+  flex: 0 1 auto;
+  gap: 3px;
+}
+#stylist #cap-settings .choices button:not(#grid button) {
+  font-size: 11px;
+  padding: 7px 10px;
+}
+#stylist #cap-settings #cap-placement {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 12px 0;
+}
+#stylist .cap-slider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px;
+  align-items: center;
+  padding: 6px 0 2px;
+  font-weight: 500;
+}
+#stylist .cap-slider output {
+  font: 12px var(--mono);
+  color: #9b3716;
+}
+#stylist .cap-slider input {
+  margin: 0;
+  width: 100%;
+  accent-color: #ae401a;
+  grid-column: 1/-1;
+  height: 22px;
+}
+#stylist #cap-settings p {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+#stylist #board.cap-focus [data-grip] {
+  stroke-width: 0.55;
+}
+#stylist .draft-shortcuts button:not(#grid button) {
+  font-size: 12px;
+  padding: 8px 6px;
+}
+@media (max-width: 420px) {
+  #stylist #cap-settings .choices button:not(#grid button) {
+    padding: 7px;
+  }
+  #stylist .draft-shortcuts button:not(#grid button) {
+    font-size: 11px;
+    padding: 8px 4px;
+  }
+  #stylist #cap-settings {
+    padding: 9px 10px;
+  }
+  #stylist #cap-settings p {
+    display: none;
+  }
+}
+
+#stylist #cap-settings #pin-mode:not(#grid button) {
+  font-size: 11px;
+  padding: 7px 10px;
+  margin-left: auto;
+  margin-right: 5px;
+}
+#stylist .runway.cap-view .caption small,
+#stylist .runway.cap-view .caption span {
+  display: none;
+}
+#stylist .runway.cap-view .caption {
+  padding: 7px 10px;
+}
+#stylist .runway.cap-view .caption h1 {
+  font-size: 13px;
+  margin: 0;
+  letter-spacing: -0.2px;
+}
+#stylist .runway.cap-view {
+  overflow: hidden;
+}
+@media (max-width: 560px) {
+  #stylist .runway.cap-view .caption {
+    display: none;
+  }
+  #stylist #cap-settings #cap-placement {
+    margin: 6px 0;
+  }
+  #stylist #cap-settings .cap-slider {
+    padding: 1px 0;
+    gap: 1px;
+  }
+  #stylist #cap-settings .cap-slider input {
+    height: 19px;
+  }
+}

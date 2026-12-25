@@ -3,6 +3,8 @@ export const colors = {
   front: '#e8996e',
   back: '#89b5b0',
   sleeve: '#8baad0',
+  capFront: '#83b7d4',
+  capBack: '#b39bd1',
   neck: '#e4bd76',
   belt: '#e4bd76',
   cuff: '#e4bd76',

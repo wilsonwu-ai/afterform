@@ -1,6 +1,6 @@
 import './show.css'
 import { drawing } from './pieces.js'
-import { draftFor, blockFor, fields, names } from './spec.js'
+import { draftFor, blockFor, fields, names, splitCap } from './spec.js'
 import { designs, people, person, design, textiles, avatarKeys, garmentKeys, pick } from './look.js'
 const bar = (labels, attr) =>
   labels.map((t, i) => '<button data-' + attr + '="' + i + '">' + t + '</button>').join('')
@@ -51,14 +51,21 @@ export function showcaseMode({ $, all, get, apply, stage, title, tab, share }) {
       ' · ' +
       s.height +
       ' cm'
-    $('#show-flat').innerHTML = drawing(g, d, null, '')
+    const cap = d.shape === splitCap
+    const detail = cap && shot === 4
+    $('[data-shot="4"]').textContent = cap ? 'Sleeve' : 'Detail'
+    $('#show-flat').innerHTML = drawing(g, d, null, '', false, false, detail)
       .replaceAll('tabindex="0"', '')
       .replaceAll('role="button"', '')
     $('#show-values').innerHTML =
       '<b>' +
-      (s.draft ? 'Finished dimensions' : 'Base block estimate') +
+      (detail
+        ? ['Both sleeves', 'Left sleeve', 'Right sleeve'][d.placement]
+        : s.draft
+          ? 'Finished dimensions'
+          : 'Base block estimate') +
       ' · cm</b>' +
-      fields(g)
+      (detail ? ['sleeve', 'cuff', 'spread', 'opening'] : fields(g, d))
         .map((k) => '<span>' + names[k][0] + ' <strong>' + d[k] + '</strong></span>')
         .join('')
     select('display', display)
@@ -117,7 +124,8 @@ export function showcaseMode({ $, all, get, apply, stage, title, tab, share }) {
       refresh()
     }
   function frameShot() {
-    stage.view([0, 1, 2, 5, 0, 0, 0][shot], shot === 4 ? 'garment' : shot === 6)
+    if (shot === 4 && get().draft?.shape === splitCap) stage.view(1, 'shoulder')
+    else stage.view([0, 1, 2, 5, 0, 0, 0][shot], shot === 4 ? 'garment' : shot === 6)
   }
   for (const b of all('[data-shot]'))
     b.onclick = () => {

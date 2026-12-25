@@ -1,3 +1,5 @@
+import { drapeCap } from './drape-cap.js'
+import { splitCap } from './spec.js'
 import { fabrics as prepareFabric } from './weave.js'
 import { captureHead } from './capture.js'
 import { inspectGrid, colors } from './inspect.js'
@@ -248,7 +250,22 @@ function makeHead(root, s, assets, image, skin) {
 }
 
 const X = v(1, 0, 0)
-function sleeve(root, chain, mat, skin, fit, cuff, puff, isLeg, hand, side, folds, draft, inspect) {
+function sleeve(
+  root,
+  chain,
+  mat,
+  skin,
+  fit,
+  cuff,
+  puff,
+  isLeg,
+  hand,
+  side,
+  folds,
+  draft,
+  inspect,
+  study,
+) {
   const [a, b, c] = chain
   const path = new T.CatmullRomCurve3([a, a.clone().lerp(b, 0.66), b, b.clone().lerp(c, 0.28), c])
   const n = 48,
@@ -259,7 +276,7 @@ function sleeve(root, chain, mat, skin, fit, cuff, puff, isLeg, hand, side, fold
       .clone()
       .addScaledVector(frames.normals[j], r * sin(angle))
       .addScaledVector(frames.binormals[j], r * d * cos(angle))
-  if (cuff < 1) {
+  if (cuff < 1 || study) {
     surface(root, skin, 30, n, (u, t, j) =>
       frame(
         j,
@@ -287,7 +304,32 @@ function sleeve(root, chain, mat, skin, fit, cuff, puff, isLeg, hand, side, fold
     )
   }
   const end = Math.round(cuff * n)
-  if (end > 0) {
+  if (study) {
+    // Both arms keep a continuous deltoid, including the uncovered side.
+    const axis = b.clone().sub(a).normalize()
+    const shoulder = surface(root, skin, 30, 18, (angle, t) => {
+      const p = frame(0, angle, 0.049 * fit * cos((PI * t) / 2))
+      return p.addScaledVector(axis, -0.051 * fit * sin((PI * t) / 2))
+    })
+    shoulder.name = 'Shoulder'
+    if (!draft.placement || (draft.placement === 1 ? side === 1 : side === -1))
+      study.pins.push(
+        drapeCap({
+          root,
+          d: draft,
+          chain,
+          path,
+          side,
+          fit,
+          mat,
+          thread: study.thread,
+          inspect,
+          surface,
+          pipe,
+          folds,
+        }),
+      )
+  } else if (end > 0) {
     const base = isLeg ? 0.103 : 0.068
     const cut = (u, t, j) => {
       const elbow = Math.exp(-((t * cuff - 0.55) ** 2) * 80)
@@ -445,6 +487,11 @@ export async function dress(s, assets, strain = false, pieces = false) {
   ])
   const root = new T.Group()
   const d = s.draft
+  const split = d?.shape === splitCap
+  const capStudy = split
+    ? { thread: material(new T.Color(s.color).multiplyScalar(0.35)), pins: [] }
+    : null
+  if (split) capStudy.thread.name = 'Construction seam'
   const g = s.garment,
     pleat = skirt(g),
     coat = g === 3,
@@ -453,6 +500,7 @@ export async function dress(s, assets, strain = false, pieces = false) {
   const [, , softness, roughness] = textiles[s.fabric]
   const flow = softness * (1.28 - 0.008 * s.stiffness)
   const skin = material(s.skin, { roughness: 0.86 })
+  skin.name = 'Skin'
   const cloth = material(print ? '#ffffff' : s.color, { roughness: Math.max(0.54, roughness) })
   if (print) {
     cloth.map = texture(print)
@@ -481,7 +529,7 @@ export async function dress(s, assets, strain = false, pieces = false) {
     strain || pieces
       ? (m, cols, part, reference) => {
           const shortage = (y) => {
-            if (!d || part === 'sleeve' || part === 'cuff') return 0
+            if (!d || part === 'sleeve' || part.startsWith('cap') || part === 'cuff') return 0
             const zone = (body, target, center, width) =>
               target ? Math.max(0, body / target - 1) * Math.exp(-(((y - center) / width) ** 2)) : 0
             return max(
@@ -564,7 +612,8 @@ export async function dress(s, assets, strain = false, pieces = false) {
         0.0015 * sin(62 * y + 3 * sin(a * 3))) *
       furrow
     const extra = puff ? 0.021 + 0.021 * abs(sin(PI * t * 6)) ** 0.42 : 0
-    const r = radius + extra + ripple
+    const r =
+      radius + extra + ripple - (split ? 0.031 * T.MathUtils.smoothstep(y, 0.206, 0.303) : 0)
     const cap = profile(
       [
         [0.28, chest * 0.72],
@@ -579,6 +628,25 @@ export async function dress(s, assets, strain = false, pieces = false) {
       extra +
       0.015 * max(0, q) * Math.exp(-((y - 0.204) ** 2) * 95)
     return v(u * r, y + 0.005 * t * sin(a * 3), z * q)
+  }
+  if (split) {
+    const seam = (a, y) => {
+      const p = torso(a, (0.382 - y) / (0.382 + hem))
+      return p.add(v(0.001 * sin(a), 0.0006, 0.001 * cos(a)))
+    }
+    ring(root, capStudy.thread, (a) => seam(a, 0.242), 0.00085)
+    for (const side of [-1, 1])
+      for (const back of [0, PI]) {
+        const path = Array.from({ length: 64 }, (_, i) => {
+          const y = mix(0.378, -hem, i / 63)
+          const a =
+            0.68 +
+            0.34 * T.MathUtils.smoothstep(y, 0.14, 0.25) +
+            0.08 * T.MathUtils.smoothstep(-y, 0.025, 0.16)
+          return seam(back + side * a, y)
+        })
+        pipe(root, capStudy.thread, path, 0.00084)
+      }
   }
   const bodice = surface(root, textile(shirt, g === 6 ? 'tee' : 'body'), 104, 80, torso)
   if (g !== 4) inspect?.(bodice, 104, 'body')
@@ -643,6 +711,7 @@ export async function dress(s, assets, strain = false, pieces = false) {
       furrow,
       d?.sleeve ? d : null,
       g === 4 ? null : inspect,
+      capStudy,
     ),
   )
   const lowerFit = clamp(s.hips / 98, 0.86, 1.26)
@@ -805,7 +874,7 @@ export async function dress(s, assets, strain = false, pieces = false) {
     cloth.map?.dispose()
     cloth.dispose()
   }
-  return { root, step, moving, head, box: box.translate(root.position) }
+  return { root, step, moving, head, pins: capStudy?.pins, box: box.translate(root.position) }
 }
 export function disposeLook(root) {
   const mats = new Set(),

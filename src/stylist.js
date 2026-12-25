@@ -1,7 +1,7 @@
 import { showcase, showcaseMode } from './show.js'
 import { enableFace, expressions } from './expression.js'
 import { atelier, panel, board, dialogs } from './atelier.js'
-import { blocks, patchFor, draftFor } from './spec.js'
+import { blocks, patchFor, draftFor, splitCap } from './spec.js'
 import './stylist.css'
 import {
   fresh,
@@ -63,6 +63,8 @@ const modes = ['Front', '¾', 'Side', 'High', 'Low', 'Back']
 host.innerHTML = `
 <div class="salon">
  <div class="runway">
+  <button hidden role="slider" data-pin="opening" aria-label="Shoulder opening in cm" aria-valuemin="0" aria-valuemax="10" title="Drag vertically to adjust shoulder opening">↕</button>
+  <button hidden role="slider" data-pin="spread" aria-label="Cap spread in cm" aria-valuemin="0" aria-valuemax="16" title="Drag sideways to spread the cap">↔</button>
   <div class="caption"><small>FITTING ROOM</small><h1></h1><span></span></div>
   <div class="top-tools"><button id="present-look">Present</button><button id="compare-look">Compare</button><button id="rotate-look" aria-pressed="false">Rotate</button></div>
   <div class="runway-controls"><div class="compare-labels" hidden><span>A · Pinned</span><span>B · Editing</span></div>
@@ -162,6 +164,7 @@ const work = atelier({
     $('#stretch-key').hidden = !on
     redraw()
   },
+  capMode: stage.capMode,
   mapping: (on) => {
     pieces = on
     redraw()
@@ -181,7 +184,11 @@ const show = showcaseMode({
 })
 $('#present-look').onclick = () => {
   pinned = null
-  show.open()
+  show.open(
+    $('.runway').classList.contains('cap-view')
+      ? new URLSearchParams('shot=4&layout=1')
+      : undefined,
+  )
 }
 let timeout
 function message(text, sticky = false) {
@@ -327,9 +334,13 @@ for (const input of all('[data-field]')) {
     pending = setTimeout(() => redraw(['pose', 'height'].includes(k)), 55)
   }
 }
-$('#close-up').onclick = () => stage.view(0, true)
+$('#close-up').onclick = () => {
+  if ($('.runway').classList.contains('cap-view')) $('#split-study').click()
+  stage.view(0, true)
+}
 $('#rotate-look').onclick = (e) => {
   e.target.setAttribute('aria-pressed', (stage.controls.autoRotate = !stage.controls.autoRotate))
+  stage.resize()
 }
 $('#compare-look').onclick = () => {
   pinned = pinned ? null : structuredClone(state)
@@ -675,6 +686,40 @@ export async function stylist() {
     })
     work.reset()
     pinned = null
+  }
+  const sleeveStudy = !query.has('look') && query.get('study') === 'sleeve'
+  if (sleeveStudy) {
+    const sample = {
+      ...fresh(),
+      ...person(2),
+      ...design(6),
+      angle: 1,
+      wind: 0,
+      color: '#426065',
+      fabric: 2,
+      room: 1,
+      folds: 28,
+    }
+    state = validate({
+      ...sample,
+      ...patchFor(6, {
+        ...draftFor(sample),
+        shape: splitCap,
+        placement: 1,
+        spread: 6,
+        opening: 8,
+        sleeve: 23,
+        cuff: 42,
+        chest: 100,
+        waist: 81,
+        length: 58,
+        hem: 110,
+      }),
+    })
+    work.reset()
+    pinned = null
+    tab('pattern')
+    work.focusSleeve()
   }
   if (query.has('look') || query.has('garment') || query.has('outfit')) work.reset()
   if (!query.has('look') && route === 'pattern' && Object.hasOwn(blocks, query.get('block')))

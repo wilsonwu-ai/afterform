@@ -1,5 +1,6 @@
+import { capPanels } from './cap.js'
 import { colors } from './inspect.js'
-import { round } from './spec.js'
+import { round, splitCap } from './spec.js'
 // All outlines use cm. Shapes show design lines, with no seam or hem allowances.
 function pieces(g, d) {
   const result = []
@@ -35,6 +36,19 @@ function pieces(g, d) {
         ' 38' +
         bottom +
         ' H0 Z'
+      const yoke =
+        d.shape === splitCap
+          ? ' M0 14 H' +
+            (sh + (c - sh) * 0.55) +
+            ' M' +
+            (sh - 1) +
+            ' 14 Q' +
+            c * 0.54 +
+            ' 23 ' +
+            w * 0.64 +
+            ' 38' +
+            (g === 6 ? ' L' + b * 0.63 + ' ' + bodyLength : '')
+          : ''
       add(
         front ? 'front' : 'back',
         front ? (button ? 'Front × 2' : 'Front · fold') : 'Back · fold',
@@ -42,7 +56,7 @@ function pieces(g, d) {
         wide,
         bodyLength,
         path,
-        button ? 'M2 ' + depth + 'V' + bodyLength : 'M0 ' + depth + ' V' + bodyLength,
+        (button ? 'M2 ' + depth + 'V' + bodyLength : 'M0 ' + depth + ' V' + bodyLength) + yoke,
       )
     }
     const top = (d.chest * 0.16 + 5) * (d.shape === 1 ? 1.42 : 1)
@@ -51,41 +65,43 @@ function pieces(g, d) {
       l = d.sleeve,
       h = Math.min(14, l * 0.42)
     const cap = d.shape === 1 ? 1.18 : 0.75
-    add(
-      'sleeve',
-      'Sleeve × 2',
-      'sleeve',
-      x * 2,
-      l,
-      'M' +
-        (x - top) +
-        ' ' +
-        h +
-        ' C' +
-        (x - top * 0.52) +
-        ' ' +
-        h +
-        ' ' +
-        (x - top * cap) +
-        ' 0 ' +
-        x +
-        ' 0 S' +
-        (x + top * 0.52) +
-        ' ' +
-        h +
-        ' ' +
-        (x + top) +
-        ' ' +
-        h +
-        ' L' +
-        (x + bottom) +
-        ' ' +
-        l +
-        ' H' +
-        (x - bottom) +
-        ' Z',
-      'M' + x + ' 0 v2 M' + (x - bottom) + ' ' + (l - 2) + ' h' + bottom * 2,
-    )
+    if (d.shape === splitCap) result.push(...capPanels(d))
+    else
+      add(
+        'sleeve',
+        'Sleeve × 2',
+        'sleeve',
+        x * 2,
+        l,
+        'M' +
+          (x - top) +
+          ' ' +
+          h +
+          ' C' +
+          (x - top * 0.52) +
+          ' ' +
+          h +
+          ' ' +
+          (x - top * cap) +
+          ' 0 ' +
+          x +
+          ' 0 S' +
+          (x + top * 0.52) +
+          ' ' +
+          h +
+          ' ' +
+          (x + top) +
+          ' ' +
+          h +
+          ' L' +
+          (x + bottom) +
+          ' ' +
+          l +
+          ' H' +
+          (x - bottom) +
+          ' Z',
+        'M' + x + ' 0 v2 M' + (x - bottom) + ' ' + (l - 2) + ' h' + bottom * 2,
+      )
     if (d.shape === 2)
       add('cuff', 'Cuff × 2', 'cuff', d.cuff, 6, 'M0 0 h' + d.cuff + ' v6 H0Z', 'M0 3 H' + d.cuff)
     const neck = d.neck === 2 ? 8 : d.neck === 1 ? 5 : 2.5
@@ -171,15 +187,16 @@ function pieces(g, d) {
   }
   return result
 }
-export function drawing(g, d, base, active, print = false, handles = false) {
-  const list = pieces(g, d),
-    prev = base ? pieces(g, base) : []
+export function drawing(g, d, base, active, print = false, handles = false, focus = false) {
+  const select = (d) => (focus && d.shape === splitCap ? capPanels(d) : pieces(g, d))
+  const list = select(d),
+    prev = base ? select(base) : []
   // Keep corresponding pieces aligned when comparing two revisions.
   const tiles = list.map((piece) => {
     const old = prev.find((p) => p.id === piece.id)
     return { piece, old, w: Math.max(piece.w, old?.w || 0), h: Math.max(piece.h, old?.h || 0) }
   })
-  const pad = 12,
+  const pad = focus ? 8 : 12,
     maxW = Math.max(
       116,
       ...tiles.map((t) => t.w),
@@ -190,7 +207,11 @@ export function drawing(g, d, base, active, print = false, handles = false) {
     row = 0,
     width = 0
   for (const t of tiles) {
-    if (x && (x + t.w > maxW + 2 || t.piece.id === 'skirttrue')) {
+    const pair =
+      t.piece.id === 'capFront'
+        ? (tiles.find((tile) => tile.piece.id === 'capBack')?.w || 0) + pad
+        : 0
+    if (x && (x + t.w + pair > maxW + 2 || t.piece.id === 'skirttrue')) {
       y += row + pad + 9
       x = 0
       row = 0
@@ -210,7 +231,7 @@ export function drawing(g, d, base, active, print = false, handles = false) {
   const svg = tiles
     .map(({ piece: p, old, x, y, w, h }, i) => {
       const cx = w / 2,
-        selected = active === p.key
+        selected = active === p.key || (p.grips && ['opening', 'spread'].includes(active))
       const changed = old && old.path !== p.path
       const arrow = Math.min(14, p.h * 0.36)
       // Each quarter-width guide controls a full circumference. Lengths are 1:1.
@@ -235,6 +256,7 @@ export function drawing(g, d, base, active, print = false, handles = false) {
         points = grip('chest', d.chest / 4, 21, 4) + grip('waist', d.waist / 4, 38, 4)
       if (p.id === 'back' && g === 6)
         points = grip('length', p.w / 2, p.h) + grip('hem', d.hem / 4, p.h, 4)
+      if (p.grips) points = p.grips.map((args) => grip(...args)).join('')
       if (p.id === 'sleeve') points = grip('sleeve', p.w / 2, p.h)
       if (p.id === 'skirttrue')
         points =
@@ -258,6 +280,8 @@ export function drawing(g, d, base, active, print = false, handles = false) {
           ? ''
           : 'role="button" tabindex="0" data-piece="' +
             p.key +
+            '" data-panel-id="' +
+            p.id +
             '" data-tint="' +
             colors[p.id] +
             '"') +
@@ -285,7 +309,7 @@ export function drawing(g, d, base, active, print = false, handles = false) {
             old.path +
             '" stroke="#c24618" stroke-width=".58" stroke-dasharray="2 1.4" fill="none"/>'
           : '') +
-        (p.h > 23
+        (p.h > 23 && !p.grips
           ? '<path d="M' +
             cx +
             ' ' +
