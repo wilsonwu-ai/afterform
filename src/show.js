@@ -1,3 +1,4 @@
+import { faceKeys } from './performance.js'
 import './show.css'
 import { drawing } from './pieces.js'
 import { draftFor, blockFor, fields, names, splitCap } from './spec.js'
@@ -104,7 +105,11 @@ export function showcaseMode({ $, all, get, apply, stage, title, tab, share }) {
     if (rack) who = i
     else outfit = i
     const patch =
-      i === 0 ? pick(hero, rack ? avatarKeys : garmentKeys) : rack ? person(i - 1) : design(i - 1)
+      i === 0
+        ? pick(hero, rack ? avatarKeys : garmentKeys)
+        : rack
+          ? { ...person(i - 1), ...pick(hero, faceKeys) }
+          : design(i - 1)
     await apply(patch, true)
     frameShot()
     refresh()
@@ -125,7 +130,11 @@ export function showcaseMode({ $, all, get, apply, stage, title, tab, share }) {
     }
   function frameShot() {
     if (shot === 4 && get().draft?.shape === splitCap) stage.view(1, 'shoulder')
-    else stage.view([0, 1, 2, 5, 0, 0, 0][shot], shot === 4 ? 'garment' : shot === 6)
+    else
+      stage.view(
+        [0, 1, 2, 5, 0, 0, 0][shot],
+        shot === 4 ? 'garment' : shot === 6 ? 'portrait' : false,
+      )
   }
   for (const b of all('[data-shot]'))
     b.onclick = () => {

@@ -30,7 +30,7 @@ export function fitting(host) {
   let study = 0
   const controls = new OrbitControls(cam, canvas)
   controls.minZoom = 0.45
-  controls.maxZoom = 4.8
+  controls.maxZoom = 21
   controls.autoRotateSpeed = 2.55
   const key = new T.DirectionalLight(0xfff7ee, 1.86)
   key.castShadow = true
@@ -130,7 +130,51 @@ export function fitting(host) {
   scene.add(stand)
   const inToile = () =>
     capFocus && toile && !showroom && current.length === 1 && !!current[0].pins && !study
+  let portrait = null,
+    frameFace = false
+  const markers = Array.from(host.querySelectorAll('[data-muscle]'))
+  const wire = new T.MeshBasicMaterial({
+    wireframe: true,
+    transparent: true,
+    opacity: 0.38,
+    color: 0x163133,
+  })
+  function portraitPins() {
+    const head = current.at(-1)?.head
+    const capture = head?.capture
+    const show =
+      portrait?.handles &&
+      capture &&
+      Math.cos(controls.getAzimuthalAngle()) > 0.55 &&
+      !controls.autoRotate
+    for (const b of markers) {
+      b.hidden = !show
+      if (!show) continue
+      const { geometry, rows, cols } = capture
+      const [a, y] = b.dataset.point.split(',').map(Number)
+      const index =
+        Math.round(((0.126 - y) / 0.306) * rows) * (cols + 1) +
+        Math.round((0.5 + a / (2 * Math.PI)) * cols)
+      const pos = head
+        .localToWorld(v().fromBufferAttribute(geometry.attributes.position, index))
+        .project(cam)
+      b.style.left = (1 + pos.x) * 50 + '%'
+      b.style.top = (1 - pos.y) * 50 + '%'
+    }
+  }
   function draw() {
+    if (portrait) {
+      const head = current.at(-1)?.head
+      if (!portrait.wire || !head?.capture) return paint(0)
+      const mesh = new T.Mesh(head.capture.geometry, wire)
+      head.add(mesh)
+      try {
+        paint(0)
+      } finally {
+        head.remove(mesh)
+      }
+      return
+    }
     if (!inToile()) return paint(study)
     // Keep these temporary construction materials out of GLB exports.
     const original = []
@@ -195,6 +239,9 @@ export function fitting(host) {
   }
   const shoulderZoom = () =>
     Math.min(4.6, (2 * cam.right) / 0.575, (2 * cam.top) / (showroom ? 0.95 : 0.72))
+  let previousWidth = 0
+  const portraitZoom = () =>
+    Math.min(12, (cam.right * 2) / 0.255, (cam.top * 2) / (showroom ? 0.345 : 0.305))
   const resize = () => {
     const { clientWidth: w, clientHeight: h } = host
     if (!w || !h) return
@@ -206,11 +253,14 @@ export function fitting(host) {
     cam.left = (-half * w) / h
     cam.right = -cam.left
     if (focusSide) cam.zoom = shoulderZoom()
+    if (frameFace && host.clientWidth !== previousWidth) cam.zoom = portraitZoom()
+    previousWidth = host.clientWidth
     cam.updateProjectionMatrix()
     dirty = true
   }
   new ResizeObserver(resize).observe(host)
   const view = (i, detail = false) => {
+    frameFace = detail === 'portrait'
     if (frame.isEmpty()) return
     const center = frame.getCenter(v())
     center.y -= 0.005
@@ -229,6 +279,7 @@ export function fitting(host) {
       const look = current.at(-1)
       center.copy(look.head.getWorldPosition(v()))
       if (detail === 'garment') center.y -= 0.42
+      if (frameFace) center.y -= showroom ? 0.027 : 0.017
     }
     controls.target.copy(center)
     cam.position
@@ -240,7 +291,15 @@ export function fitting(host) {
           5 * Math.cos(angles[i]) * Math.cos(slopes[i]),
         ),
       )
-    cam.zoom = focusSide ? shoulderZoom() : detail === 'garment' ? 1.68 : detail ? 3.65 : 1
+    cam.zoom = frameFace
+      ? portraitZoom()
+      : focusSide
+        ? shoulderZoom()
+        : detail === 'garment'
+          ? 1.68
+          : detail
+            ? 3.65
+            : 1
     cam.updateProjectionMatrix()
     controls.update()
     dirty = true
@@ -301,6 +360,7 @@ export function fitting(host) {
       (focusNext || reset || closed || focusSide !== models[0].pins[0].side)
     )
       view(1, 'shoulder')
+    else if (portrait && (reset || closed)) view(0, 'portrait')
     else if (reset || closed) view(s.angle)
     closed = false
     dirty = true
@@ -367,7 +427,8 @@ export function fitting(host) {
       const count = String(splats.update(cam, canvas))
       if (host.dataset.splats !== count) host.dataset.splats = count
     }
-    room.hidden = !settings.room || inToile()
+    room.hidden = !settings.room || inToile() || !!portrait?.color
+    portraitPins()
     host.classList.toggle('toile', inToile())
     pins()
     draw()
@@ -375,6 +436,18 @@ export function fitting(host) {
   }
   requestAnimationFrame(loop)
   return {
+    portrait(next) {
+      portrait = next
+      scene.background = next?.color ? new T.Color(next.color) : null
+      host.classList.toggle('portrait-mode', !!next)
+      if (!next) portraitPins()
+      dirty = true
+    },
+    zoomBy(factor) {
+      cam.zoom = T.MathUtils.clamp(cam.zoom * factor, controls.minZoom, controls.maxZoom)
+      cam.updateProjectionMatrix()
+      dirty = true
+    },
     showroom(active) {
       showroom = active
       detailLayer()
@@ -397,7 +470,7 @@ export function fitting(host) {
       const ctx = snap.getContext('2d')
       ctx.fillStyle = study ? '#faf7ef' : '#e8e5df'
       ctx.fillRect(0, 0, snap.width, snap.height)
-      if (settings.room && !inToile()) {
+      if (settings.room && !inToile() && !portrait?.color) {
         await room.decode()
         ctx.filter = getComputedStyle(room).filter
         const w = snap.width,
@@ -417,7 +490,7 @@ export function fitting(host) {
       const m = current.at(-1)
       const copy = (headOnly ? m.head : m.root).clone()
       copy.position.x = 0
-      const data = await new GLTFExporter().parseAsync(copy, { binary: true, maxTextureSize: 1536 })
+      const data = await new GLTFExporter().parseAsync(copy, { binary: true, maxTextureSize: 2048 })
       return new File([data], headOnly ? 'Portrait.glb' : 'Afterform look.glb', {
         type: 'model/gltf-binary',
       })

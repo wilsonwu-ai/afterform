@@ -1,3 +1,6 @@
+import { portraitHair } from './portrait-hair.js'
+import { animateSkin, prepareSkin, expressionMaps } from './portrait-skin.js'
+import { portraitRig } from './portrait-rig.js'
 import { fitPortrait } from './portrait-fit.js'
 import { people } from './look.js'
 import * as T from 'three'
@@ -159,8 +162,8 @@ const bell = (x) => exp(-x * x)
 const heights = [0.126, 0, -0.039, -0.063, -0.104, -0.18]
 const C = 168,
   R = 152,
-  W = 1008,
-  H = 608
+  W = 1680,
+  H = 912
 const sheets = new Map()
 export const studioPath = (name) => import.meta.env.BASE_URL + 'studio/' + name + '.webp'
 export function studioImage(name) {
@@ -235,7 +238,9 @@ function row(s, t) {
           ? soften(front, 64 + 8 * bell((fy - 77) / 41) - 5 * smooth(fy, 90, 162))
           : soften(front, 55 + 15 * bell((fy - 52) / 32)),
   )
-  const width = lerp(w * m, base + 0.013 * smooth(-y, 0.147, 0.18), neck)
+  const wave = s.name === 'rowan'
+  const jawWidth = wave ? 0.004 * bell((y + 0.066) / 0.034) : 0
+  const width = lerp(w * m + jawWidth, base + 0.013 * smooth(-y, 0.125, 0.18), neck)
   const forehead = lerp((lo + hi) / 2, s.axis, smooth(fy, s.f[0] + 5, s.f[0] + 80))
   const center = lerp(forehead, s.axis - 5, neck)
   const tip = lerp(hi, s.axis + (female ? 34 : 40), smooth(-y, 0.099, 0.113))
@@ -276,12 +281,16 @@ function sample(s, r, a, out) {
     noise *
     smooth(r.y, 0.016, 0.078) *
     (1 - smooth(r.y, 0.11, 0.126))
-  out.x = x + (bob ? 0 : Math.sign(x) * 0.011 * ear) + u * fringe
+  const wave = s.name === 'rowan'
+  const temple = wave
+    ? (0.009 + 0.002 * noise) * bell((r.y - 0.006) / 0.033) * smooth(abs(u), 0.53, 1)
+    : 0
+  out.x = x + (bob ? 0 : Math.sign(x) * (wave ? 0.007 : 0.011) * ear) + u * (fringe + temple)
   // Extend the base inside low necklines even at maximum stature.
   out.y = r.y - 0.025 * smooth(-r.y, 0.15, 0.18)
   out.z = z - 0.007 * face * f + q * fringe
   out.px = s.axis + z / r.m
-  out.n = bob ? smooth(abs(a), 0.97, 1.32) : smooth(abs(a), 0.76, 1.28)
+  out.n = bob ? smooth(abs(a), 0.97, 1.32) : smooth(abs(a), wave ? 0.89 : 0.76, 1.28)
   if (bob)
     out.px = lerp(
       out.px,
@@ -319,7 +328,11 @@ function atlas(s, sheet, gain = null, uploaded = false) {
       const side = idx(clamp(pt.px, r.lo + 3, r.hi - 3), r.py)
       const back = idx(s.rear - pt.u * r.back, r.by)
       const light =
-        1 - 0.38 * r.neck * bell((r.y + 0.111) / 0.023) * max(0, cos((i / W - 0.5) * PI * 2))
+        1 -
+        0.38 *
+          r.neck *
+          bell((r.y + 0.111 - 0.018 * pt.u * pt.u) / 0.023) *
+          max(0, cos((i / W - 0.5) * PI * 2))
       const offset = 4 * (j * W + i)
       const skin = gain
         ? smooth(-r.y, -0.066, -0.03) * (1 - smooth(abs(i / W - 0.5), 0.1, 0.22) * (1 - r.neck))
@@ -367,45 +380,9 @@ async function prepare(index) {
   geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   geo.setIndex(faces)
-  const data = { ...atlas(s, sheet), geo }
+  const data = { ...atlas(s, sheet), geo, scale: sheet.width / 700 }
   captures.set(index, data)
   return data
-}
-
-function expressions(geo, rest) {
-  const weights = new Float32Array((rest.length / 3) * 4)
-  for (let n = 0; n < rest.length / 3; n++) {
-    const x = abs(rest[3 * n]),
-      y = rest[3 * n + 1],
-      z = rest[3 * n + 2]
-    if (z < 0.036) continue
-    weights[n * 4] = bell((x - 0.026) / 0.015) * bell((y + 0.063) / 0.018)
-    weights[n * 4 + 1] = bell(x / 0.046) * bell((y + 0.086) / 0.035) * smooth(-y, 0.062, 0.069)
-    weights[n * 4 + 2] = bell((x - 0.032) / 0.026) * bell((y - 0.018) / 0.009)
-    weights[n * 4 + 3] = y * bell((x - 0.032) / 0.019) * bell(y / 0.011)
-  }
-  return (s) => {
-    const p = geo.attributes.position
-    for (let n = 0; n < p.count; n++) {
-      const x = rest[3 * n],
-        y = rest[3 * n + 1],
-        z = rest[3 * n + 2],
-        i = 4 * n
-      const jaw = (s.jaw / 100 - 1) * smooth(-y, 0.022, 0.088) * (1 - smooth(-y, 0.098, 0.129))
-      p.setXYZ(
-        n,
-        x * (1 + jaw) + Math.sign(x) * weights[i] * s.smile * 0.000036,
-        y +
-          weights[i] * s.smile * 0.000078 -
-          weights[i + 1] * s.mouth * 0.000092 +
-          weights[i + 2] * s.brow * 0.000058 -
-          weights[i + 3] * (x < 0 ? s.blink : s.wink) * 0.0095,
-        z,
-      )
-    }
-    p.needsUpdate = true
-    geo.computeVertexNormals()
-  }
 }
 
 // Only one fitted upload is retained for repeated garment edits. Keep it
@@ -426,7 +403,7 @@ async function skinMap(s, portrait, base) {
     clamp(parseInt(s.skin.slice(k, k + 2), 16) / parseInt(normal.slice(k, k + 2), 16), 0.36, 2),
   )
   const { canvas } = atlas(subject, sheet, gain, !!portrait)
-  fitted = { portrait: s.portrait, skin: s.skin, face: s.face, canvas }
+  fitted = { portrait: s.portrait, skin: s.skin, face: s.face, canvas, gain }
   return canvas
 }
 export async function captureHead(root, s, portrait) {
@@ -437,7 +414,8 @@ export async function captureHead(root, s, portrait) {
   head.position.set(0, 0.548, 0.003)
   root.add(head)
   const geometry = data.geo.clone()
-  const map = new T.CanvasTexture(await skinMap(s, portrait, data))
+  const source = await skinMap(s, portrait, data)
+  const map = new T.CanvasTexture(source)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
   const mat = new T.MeshStandardMaterial({
@@ -452,7 +430,37 @@ export async function captureHead(root, s, portrait) {
   model.castShadow = true
   model.name = 'Multiview portrait'
   head.add(model)
-  head.express = expressions(geometry, data.geo.attributes.position.array)
+  const subject = subjects[s.face]
+  const hair = portraitHair(s.face, (y, a) => {
+    const pt = {}
+    sample(subject, row(subject, (0.126 - y) / 0.306), a, pt)
+    return new T.Vector3(pt.x, pt.y, pt.z)
+  })
+  head.add(hair)
+  const pose = portraitRig(geometry, data.geo.attributes.position.array, hair)
+  let texture
+  if (!portrait) {
+    const refs = await expressionMaps(s.face, subject.name, studioImage)
+    if (refs) {
+      const cache = source === data.canvas ? data : fitted?.canvas === source ? fitted : null
+      const prepared =
+        cache?.skin ||
+        prepareSkin(
+          refs,
+          source,
+          subject,
+          Array.from({ length: H }, (_, j) => row(subject, (j + 0.5) / H)),
+          data.scale,
+          cache?.gain,
+        )
+      if (cache && cache.canvas === source) cache.skin = prepared
+      texture = animateSkin(map, source, prepared)
+    }
+  }
+  head.express = (state) => {
+    pose(state)
+    texture?.(state)
+  }
   head.express(s)
   head.capture = { geometry, map, subject: s.face, cols: C, rows: R }
   return head

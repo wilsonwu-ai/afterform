@@ -23,6 +23,7 @@
     "test:browser": "npm run build && node tests/browser.mjs",
     "test:stylist": "npm run build && node tests/stylist.mjs",
     "test:atelier": "npm run build && node tests/atelier.mjs",
+    "test:portrait": "npm run build && node tests/portrait.mjs",
     "test:sleeve": "npm run build && node tests/sleeve.mjs"
   },
   "dependencies": {

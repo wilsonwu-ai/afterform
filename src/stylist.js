@@ -1,5 +1,6 @@
 import { showcase, showcaseMode } from './show.js'
-import { enableFace, expressions } from './expression.js'
+import { faceKeys, mood } from './performance.js'
+import { enableFace, expressions, handles, portraitTools, backdrops } from './expression.js'
 import { atelier, panel, board, dialogs } from './atelier.js'
 import { blocks, patchFor, draftFor, splitCap } from './spec.js'
 import './stylist.css'
@@ -65,10 +66,11 @@ host.innerHTML = `
  <div class="runway">
   <button hidden role="slider" data-pin="opening" aria-label="Shoulder opening in cm" aria-valuemin="0" aria-valuemax="10" title="Drag vertically to adjust shoulder opening">↕</button>
   <button hidden role="slider" data-pin="spread" aria-label="Cap spread in cm" aria-valuemin="0" aria-valuemax="16" title="Drag sideways to spread the cap">↔</button>
+  ${handles}${backdrops}
   <div class="caption"><small>FITTING ROOM</small><h1></h1><span></span></div>
   <div class="top-tools"><button id="present-look">Present</button><button id="compare-look">Compare</button><button id="rotate-look" aria-pressed="false">Rotate</button></div>
   <div class="runway-controls"><div class="compare-labels" hidden><span>A · Pinned</span><span>B · Editing</span></div>
-    <div class="camera-row">${toolbar(modes, 'angle')}<button id="close-up">Face</button></div>
+    <div class="camera-row">${toolbar(modes, 'angle')}<button id="close-up">Face</button>${portraitTools}</div>
     <small>Drag to orbit · Scroll to zoom · Pull the fabric</small>
   </div>
   <div id="stretch-key" hidden><b>Estimated stretch</b><span>1%+</span><span>5%+</span><span>10%+</span></div>
@@ -151,7 +153,17 @@ ${expressions}<h3>Portrait</h3>
 const stage = fitting($('.runway'))
 let strain = false,
   pieces = false
-const faceControls = enableFace({ $, all, stage, get: () => state, apply, message })
+const faceControls = enableFace({
+  $,
+  all,
+  stage,
+  get: () => state,
+  pose(patch) {
+    state = { ...state, ...patch }
+    stage.express(state)
+  },
+  message,
+})
 const work = atelier({
   $,
   all,
@@ -185,9 +197,11 @@ const show = showcaseMode({
 $('#present-look').onclick = () => {
   pinned = null
   show.open(
-    $('.runway').classList.contains('cap-view')
-      ? new URLSearchParams('shot=4&layout=1')
-      : undefined,
+    faceControls.active()
+      ? new URLSearchParams('face=1')
+      : $('.runway').classList.contains('cap-view')
+        ? new URLSearchParams('shot=4&layout=1')
+        : undefined,
   )
 }
 let timeout
@@ -209,7 +223,7 @@ function tab(key) {
   choice('.sty-tabs button', 'tab', key)
   $('.rail-content').scrollTop = 0
   work.placement()
-  if (key !== 'avatar') faceControls.stop()
+  if (key !== 'avatar') faceControls.close()
   if (key !== 'pattern' && pieces) $('#map-pieces').click()
   if (key !== 'pattern' && strain) $('#strain').click()
   if (key === 'saved') refreshLibrary()
@@ -287,7 +301,9 @@ async function redraw(reset = false) {
   const rev = ++version
   labels()
   try {
+    const before = state
     await stage.update(state, pinned, reset, strain, pieces)
+    if (rev === version && before !== state) stage.express(state)
     if (rev === version && $('#working').value.startsWith('Preparing')) message('')
   } catch (e) {
     failure(e)
@@ -304,7 +320,12 @@ for (const b of all('[data-hair]')) b.onclick = () => apply({ hair: +b.dataset.h
 for (const b of all('[data-realism]')) b.onclick = () => apply({ realism: +b.dataset.realism })
 for (const b of all('[data-forward]')) b.onclick = () => $('#' + b.dataset.forward).click()
 for (const b of all('[data-tab]')) b.onclick = () => tab(b.dataset.tab)
-for (const b of all('[data-person]')) b.onclick = () => apply(person(+b.dataset.person), true)
+for (const b of all('[data-person]'))
+  b.onclick = () =>
+    apply(
+      { ...person(+b.dataset.person), ...(faceControls.active() ? pick(state, faceKeys) : {}) },
+      true,
+    )
 for (const b of all('[data-cut]'))
   b.onclick = () => {
     work.reset()
@@ -316,6 +337,7 @@ for (const b of all('[data-fabric]')) b.onclick = () => apply({ fabric: +b.datas
 for (const b of all('[data-stance]')) b.onclick = () => apply({ pose: +b.dataset.stance }, true)
 for (const b of all('[data-angle]'))
   b.onclick = () => {
+    faceControls.close()
     state = { ...state, angle: +b.dataset.angle }
     stage.view(state.angle)
     labels()
@@ -336,13 +358,17 @@ for (const input of all('[data-field]')) {
 }
 $('#close-up').onclick = () => {
   if ($('.runway').classList.contains('cap-view')) $('#split-study').click()
-  stage.view(0, true)
+  if (state.realism) {
+    tab('avatar')
+    faceControls.zoom()
+  } else stage.view(0, true)
 }
 $('#rotate-look').onclick = (e) => {
   e.target.setAttribute('aria-pressed', (stage.controls.autoRotate = !stage.controls.autoRotate))
   stage.resize()
 }
 $('#compare-look').onclick = () => {
+  faceControls.close()
   pinned = pinned ? null : structuredClone(state)
   message(pinned ? 'A is pinned. Change B to compare fits.' : '')
   redraw(true)
@@ -399,7 +425,7 @@ $('#head-file').onclick = async () => {
 }
 $('#expression-file').onclick = async () => {
   const face = state.scan || (await (await fetch(base + 'faces.json')).json())[state.face]
-  jsonFile(face, 'afterform-face')
+  jsonFile({ ...face, controls: pick(state, faceKeys) }, 'afterform-face')
 }
 $('#to-viewer').onclick = async () => {
   try {
@@ -465,7 +491,7 @@ for (const b of all('[data-file]')) {
       } else if (field.id === 'pattern-file') patch = fromPattern(await file.text())
       else patch = await prepareImage(file, face)
       await apply(patch, true)
-      if (face) stage.view(0, true)
+      if (face) stage.view(0, faceControls.active() ? 'portrait' : true)
       message('Preview ready. Save to keep it in your wardrobe.')
     } catch (e) {
       failure(e)
@@ -514,7 +540,12 @@ $('#save-panel form').onsubmit = async (e) => {
         : kind === 'garment'
           ? pick(state, garmentKeys)
           : state
-    const entry = await storeLook(payload, name, kind, share && show.snapshot())
+    const entry = await storeLook(
+      payload,
+      name,
+      kind,
+      share && (show.snapshot() || (faceControls.active() && { shot: 6, layout: 2, turn: false })),
+    )
     status.value = ''
     if (share) {
       $('#confirm-save').hidden = true
@@ -646,6 +677,7 @@ export async function stylist() {
     const who = get('character', 4),
       face = get('portrait', 4),
       cut = get('outfit', 4) ?? get('garment', designs.length)
+    if (route === 'avatar' && query.get('face') === '1') state.realism = 1
     if (who !== null) Object.assign(state, person(who))
     if (face !== null) Object.assign(state, { face, skin: people[face][5] })
     if (cut !== null) Object.assign(state, design(cut))
@@ -664,6 +696,7 @@ export async function stylist() {
       color: '#33465c',
       angle: 1,
       smile: 38,
+      smileRight: 38,
       wind: 14,
     }
     state = validate({
@@ -686,6 +719,13 @@ export async function stylist() {
     })
     work.reset()
     pinned = null
+  }
+  const portraitStudy = !query.has('look') && query.get('study') === 'portrait'
+  if (portraitStudy) {
+    state = validate({ ...fresh(), ...person(2), ...design(6), ...mood('Smile'), wind: 0 })
+    work.reset()
+    pinned = null
+    tab('avatar')
   }
   const sleeveStudy = !query.has('look') && query.get('study') === 'sleeve'
   if (sleeveStudy) {
@@ -726,7 +766,13 @@ export async function stylist() {
     work.start(+query.get('block'))
   if (!initialized || query.size) await redraw(true)
   else stage.resize()
-  if (query.get('face') === '1') stage.view(0, true)
+  if (
+    (portraitStudy || (route === 'avatar' && query.get('face') === '1')) &&
+    query.get('present') !== '1' &&
+    revision === routeVersion
+  )
+    faceControls.zoom()
+  else if (query.get('face') === '1') stage.view(0, true)
   if (
     query.get('present') === '1' &&
     !host.hidden &&

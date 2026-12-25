@@ -3,6 +3,11 @@ const url = (path, local) => (online ? path : 'http://127.0.0.1:' + local)
 export const contour = url('./nedo/examples/contour/index.html', '5193/examples/contour/index.html')
 const entries = [
   ['Avatar studio', 'Fit a portrait and edit body measurements.', '#stylist?panel=avatar'],
+  [
+    'Portrait studio',
+    'Shape an expression and direct the model’s gaze.',
+    '#stylist?panel=avatar&face=1',
+  ],
   ['Handcraft', 'Browse and export 64 hand motions.', url('./handcraft/', '5191/')],
   ['Mesh2Hair', 'Groom a 3D bust. Requires WebGPU.', url('./hair/', '5192/')],
   ['NeDO Contour', 'Test a sample dress under pressure. Requires WebGPU.', contour],
@@ -108,6 +113,12 @@ const references = [
     'Open shoulder and split sleeve draping',
     'Sleeve study',
     '#stylist?panel=pattern&study=sleeve',
+  ],
+  [
+    'rafaelcaricio/status/2136331225178513790',
+    'Portrait expressions, gaze and head pose',
+    'Portrait',
+    '#stylist?panel=avatar&study=portrait',
   ],
 ]
 const list = document.querySelector('#tool-list')

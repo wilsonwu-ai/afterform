@@ -1,3 +1,4 @@
+import { neutral, faceRanges, faceKeys } from './performance.js'
 import { checkDraft, round } from './spec.js'
 import { poses } from './figure.js'
 import { views } from './photo.js'
@@ -39,11 +40,7 @@ export const avatarKeys = [
   'hairColor',
   'jaw',
   'shoulders',
-  'smile',
-  'mouth',
-  'brow',
-  'wink',
-  'blink',
+  ...faceKeys,
 ]
 export const garmentKeys = [
   'garment',
@@ -80,11 +77,7 @@ export function person(i) {
     hairColor: ['#251a18', '#201817', '#844121', '#a29a91'][i],
     jaw: 100,
     shoulders: 100,
-    smile: 0,
-    mouth: 0,
-    brow: 0,
-    wink: 0,
-    blink: 0,
+    ...neutral,
   }
 }
 export function design(i) {
@@ -122,11 +115,7 @@ export function fresh() {
 export const ranges = {
   stiffness: [0, 100],
   study: [0, 2],
-  smile: [-100, 100],
-  mouth: [0, 100],
-  brow: [-100, 100],
-  wink: [0, 100],
-  blink: [0, 100],
+  ...faceRanges,
   avatar: [0, 3],
   realism: [0, 1],
   hair: [0, 3],
@@ -163,6 +152,8 @@ export function validate(input) {
       look[key] = input[key]
     }
   }
+  if (input.smileRight == null) look.smileRight = look.smile
+  if (input.browRight == null) look.browRight = look.brow
   if (
     Array.isArray(input.fingers) &&
     input.fingers.length === 5 &&

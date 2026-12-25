@@ -280,19 +280,6 @@
 #stylist .draft-shortcuts {
   margin: 9px 0;
 }
-#stylist #features {
-  margin: 12px 0;
-  font-size: 12px;
-}
-#features summary {
-  cursor: pointer;
-  margin-bottom: 8px;
-}
-#stylist .inspector .face-presets button:not(#grid button) {
-  padding: 7px 5px;
-  flex: 1;
-  font-size: 11px;
-}
 #stylist #present-look:not(#grid button) {
   background: #262524;
   color: white;

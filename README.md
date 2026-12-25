@@ -2,9 +2,20 @@
 
 [**Open the 3D stylist**](https://wilsonwu-ai.github.io/afterform/) · [Build an Atlas recipe](https://wilsonwu-ai.github.io/afterform/#atlas) · [Try photo to splats](https://wilsonwu-ai.github.io/afterform/#splats?study=mina)
 
-Afterform is an interactive fitting room for comparing outfits on a dressed 3D figure. Start with an avatar, adjust measurements, pick a garment, and try different fabrics and poses. Use **Compare** to pin one version while editing a second. Open **Toolbox → Explore all 23 X references** to find an in-app entry for every study.
+Afterform is an interactive fitting room for comparing outfits on a dressed 3D figure. Start with an avatar, adjust measurements, pick a garment, and try different fabrics and poses. Use **Compare** to pin one version while editing a second. Open **Toolbox → Explore all 24 X references** to find an in-app entry for every study.
 
 [![A pleated dress shown with its pattern and finished measurements](docs/collection.jpg)](https://wilsonwu-ai.github.io/afterform/#stylist?collection=01&present=1)
+
+## Portrait studio
+
+[Edit a sample portrait](https://wilsonwu-ai.github.io/afterform/#stylist?panel=avatar&study=portrait) or [open the dressed model in presentation mode](https://wilsonwu-ai.github.io/afterform/#stylist?study=portrait&present=1&face=1). For your current outfit, choose **Face** in the fitting room or **Toolbox → Portrait studio**.
+
+1. Choose one of four studio models. Try **Smile**, then **Grin**. Drag **Jaw open** and **Squint** to see how the teeth, cheeks and eyelids change together.
+2. Choose **Left**, **Both** or **Right** from the model's perspective. Turn on **Handles** to drag a brow, eyelid, mouth corner or chin vertically. Arrow keys also work. Jaw opening and pucker always affect both sides.
+3. Use **Gaze** to direct the eyes and **Head** to turn, nod or tilt. Drag the background to orbit the camera. **Recenter** keeps the pose. **Reset** in the expression controls clears it.
+4. Choose **Outfit** for a full-length view, **Present** to compare models or **Share look** for a client copy. Links made in the portrait editor open on the face. The working backdrop, mesh, handles and zoom stay in the editor. **PNG** captures the current render. **Head GLB** exports a static textured pose. **Export look** preserves editable controls.
+
+[Rafael Caricio's portrait demo](https://x.com/rafaelcaricio/status/2136331225178513790) inspired this workflow. Afterform uses six additional AI-generated expression references per fictional studio model. Facial landmarks align these details with the moving 3D head. Teeth and eyelids use projected textures. Extreme angles or mixed expressions can distort them. Fitted headshots use mesh motion without the studio expressions' skin patches or gaze shifts. Sculpt supports smile, jaw opening, brows and eyelids.
 
 ## Studio portraits
 
@@ -26,7 +37,7 @@ In **Edit → Avatar**, choose **Studio portrait** or **Sculpt**. The studio hea
 6. Export a **Spec CSV** and **Pattern SVG** with full-size design outlines. These are concept blocks. They require seam balancing, allowances, pleat intake, grading and physical sampling before cutting. The 3D preview uses the same parameters as the drawing and approximates the silhouette. It does not sew the outlines in a cloth solver.
 7. **Present** lets clients switch between the draft, the model and both together. Browse looks or models with thumbnails or arrow keys. Select **01** to go back to the starting design or character. Cycle the background between villa, dusk and black. Choose **Share** inside the presentation to send an interactive copy of the current look. The villa is an original rendered backdrop. The orbit controls turn the model in front of it.
 
-**Avatar** includes hair and jaw adjustments, five expression presets, individual eyelid controls and optional camera tracking. Tracking runs locally and stops on leaving the tab or hiding the page. **Keep expression** copies just the five controls into the look. No video is stored. The face uses a deformed portrait mesh with limited expression range. For a drawing reference use **Pose → Line art** or **Notan**.
+**Avatar** includes hair and jaw adjustments, 12 studio expressions, individual eyelid controls and optional camera tracking. Tracking runs locally and stops on leaving the tab or hiding the page. **Keep expression** copies the tracked expression settings into the look. No video is stored. The face uses a deformed portrait mesh with limited expression range. For a drawing reference use **Pose → Line art** or **Notan**.
 
 ## Sleeve study
 
@@ -155,6 +166,7 @@ npm run test:browser
 npm run test:stylist
 npm run test:atelier
 npm run test:sleeve
+npm run test:portrait
 npm run preview:render
 ```
 
@@ -168,7 +180,7 @@ Pushes to main run [the Pages workflow](.github/workflows/pages.yml). The build 
 
 The design references are the [character toolkit](https://x.com/stellargent_lab/status/2135507530386395453), [AC9](https://x.com/dextune/status/2135488048976761101), [first HandRef clip](https://x.com/toonup2/status/2135367898424324578), [pose gallery](https://x.com/wfg8888/status/2135381342804451386), [GNM](https://x.com/berryxia/status/2134902024001249701), [splat viewer](https://x.com/lgwny0120/status/2135308266909634886), [second HandRef clip](https://x.com/hiwise_aigc/status/2135370635190878547), [NeDO](https://x.com/scottstts/status/2135534547907314126), [Pose & Character Atlas](https://x.com/kkkm2238/status/2135746057544061218), [anotherhandref](https://x.com/yqqHaley/status/2135846893980917894) and [single-photo splats](https://x.com/justianbuilds/status/2135929586685018545). [HandRef](https://handref.top/) and [WaveSpeed](https://wavespeed.ai/free-tools/ai-pose-gallery) informed the drawing tools. The source clips and third-party gallery assets are excluded.
 
-The next twelve references are linked directly from [the in-app source list](src/tools.js). They informed the character workflow, synchronized pattern editing, shirt components, architectural backdrop, skin and hair, strain display, hand posing, expressions, sizing, client presentation, multiview portraits and split sleeve draping. The studio implements those ideas using its own garment blocks and mesh renderer. It does not run GarmentCode, SynthFace or a pretrained splat collection for the dressed model.
+The next thirteen references are linked directly from [the in-app source list](src/tools.js). They informed the character workflow, synchronized pattern editing, shirt components, architectural backdrop, skin and hair, strain display, hand posing, expressions, sizing, client presentation, multiview portraits, split sleeve draping and portrait direction. The studio implements those ideas using its own garment blocks and mesh renderer. It does not run GarmentCode, SynthFace or a pretrained splat collection for the dressed model.
 
 The hand geometry was derived from [MPFB's CC0 base mesh, targets and rig weights](https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.md). The viewer uses [Three.js](https://github.com/mrdoob/three.js) and [Spark](https://github.com/sparkjsdev/spark). Each external project and its assets retain their own terms, including [Humanoit model notices](https://github.com/azakhary/humanoit/blob/main/LICENSES.md) and [studio-engine](https://github.com/vibegameengine/studio-engine).
 

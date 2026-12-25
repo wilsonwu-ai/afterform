@@ -1,0 +1,169 @@
+.portrait-tools,
+.portrait-background {
+  display: none;
+}
+.portrait-mode .caption,
+.portrait-mode .runway-controls small,
+.portrait-mode .camera-row > button:not([data-angle='0']),
+.portrait-mode #rotate-look,
+.portrait-mode #compare-look {
+  display: none;
+}
+.portrait-mode .portrait-background,
+.portrait-mode .portrait-tools {
+  display: flex;
+  align-items: center;
+}
+.portrait-mode .portrait-background {
+  position: absolute;
+  top: 4%;
+  left: 3%;
+  background: #fffcf4ed;
+  border-radius: 12px;
+  gap: 9px;
+  padding: 9px 12px;
+}
+#stylist .portrait-background button[data-backdrop]:not(#grid button) {
+  background: var(--bg);
+  border-radius: 50%;
+  width: 19px;
+  height: 19px;
+  padding: 0;
+  box-shadow: inset 0 0 0 1px #35241a20;
+}
+#stylist .portrait-background button[aria-pressed='true'] {
+  outline: 1.5px solid #272524;
+  outline-offset: 2px;
+}
+.portrait-mode .camera-row {
+  align-items: center;
+}
+#stylist .portrait-mode .camera-row button[data-angle='0'] {
+  background: #242322;
+  color: white;
+}
+#stylist [data-muscle]:not(#grid button) {
+  width: 19px;
+  height: 19px;
+  padding: 0;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+  cursor: ns-resize;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #eb683b9e;
+  box-shadow:
+    0 0 0 1px #351b0f55,
+    0 1px 6px #47281e77;
+}
+#stylist [data-muscle]:hover,
+#stylist [data-muscle]:active {
+  background: #e96537;
+}
+#stylist #face-zoom:not(#grid button) {
+  color: #aa401c;
+  background: #f4e8df;
+  padding: 7px 10px;
+}
+#stylist .mood-grid {
+  gap: 7px;
+}
+#stylist .mood-grid i {
+  aspect-ratio: 1.65;
+  background-image: var(--previews);
+  background-size: 400% 300%;
+  background-color: #d4d1ce;
+}
+#stylist .mood-grid.plain i {
+  display: none;
+}
+#stylist .samples.mood-grid span {
+  min-height: 22px;
+  font-size: 11px;
+}
+#stylist .mood-grid.plain span {
+  min-height: 32px;
+}
+#stylist:has(.portrait-mode)
+  [data-panel='avatar']
+  > :is(h3:first-child, .people + .choices, #portrait-note) {
+  display: none;
+}
+#stylist:has(.portrait-mode) .people {
+  margin-top: 14px;
+}
+#stylist:has(.portrait-mode) .people i {
+  display: none;
+}
+#stylist:has(.portrait-mode) .people span {
+  min-height: 29px;
+  font-size: 12px;
+}
+.expression-history {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 16px 0 10px;
+  gap: 4px;
+}
+#stylist #portrait-editor .expression-history button:not(#grid button) {
+  padding: 7px 9px;
+}
+#stylist #portrait-editor .expression-history .choices {
+  gap: 3px;
+}
+#stylist #portrait-editor .expression-history > div {
+  display: flex;
+  align-items: center;
+}
+#stylist #portrait-editor .expression-history button[id^='face-']:not(#face-reset) {
+  font-size: 18px;
+  line-height: 16px;
+}
+#stylist #portrait-editor button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#stylist #portrait-editor .face-sides {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-bottom: 10px;
+}
+#stylist #portrait-editor .face-sides button:not(#grid button) {
+  padding: 5px;
+}
+#portrait-editor .slider input {
+  accent-color: #b54a25;
+}
+#stylist #expression-note,
+#stylist #camera-note {
+  font-size: 11px;
+}
+@media (max-width: 1150px) {
+  #stylist #portrait-editor .expression-history button:not(#grid button) {
+    padding: 7px;
+  }
+}
+@media (max-width: 740px) {
+  .portrait-mode .portrait-background {
+    top: 10px;
+    padding: 7px 10px;
+  }
+  #stylist .portrait-background button[data-backdrop]:not(#grid button) {
+    width: 16px;
+    height: 16px;
+  }
+  #stylist .portrait-mode .camera-row button:not(#grid button) {
+    padding: 8px;
+  }
+  #stylist .mood-grid i {
+    aspect-ratio: 1.9;
+  }
+  #stylist .samples.mood-grid span {
+    min-height: 19px;
+  }
+  #stylist #portrait-editor .expression-history button:not(#grid button) {
+    padding: 6px;
+  }
+}
